@@ -1103,10 +1103,10 @@ namespace Poe2TradeSearch
                         List<AutoCheckPick> ranked = canRank ? autoCheck.Rank(options, checkClass, checkMode) : new List<AutoCheckPick>();
                         if (!canRank) checkMode = AutoCheckMode.Listed;
                         if (checkMode == AutoCheckMode.Listed) ranked.Clear(); // 접두어·접미어 구분과 등급 수만 쓴다
-                        autoPicks = checkMode == AutoCheckMode.All ? ranked : AutoCheck.Select(ranked);
+                        autoPicks = ranked;
                         // 지정 목록은 총 DPS 대신 피해 옵션을 체크하므로, 피해 옵션도 뺄 수 있게 총 DPS 없이 순서를 매긴다.
                         trimPicks = canRank && checkMode == AutoCheckMode.Listed
-                            ? autoCheck.Rank(options.FindAll(o => o.Kind != OptionKind.TotalDps), checkClass, AutoCheckMode.All) : autoPicks;
+                            ? autoCheck.Rank(options.FindAll(o => o.Kind != OptionKind.TotalDps), checkClass, AutoCheckMode.Recommended) : autoPicks;
 
                         foreach (OptionRow option in AutoCheck.Arrange(options, ranked, 10))
                         {
@@ -1305,9 +1305,19 @@ namespace Poe2TradeSearch
                     ApplyItemInfoUi();
 
                     // 자동으로 체크한 조건이 거래소 한도를 넘으면 덜 중요한 것부터 뺀다.
-                    bool hasUnknownStat;
-                    for (int i = trimPicks.Count - 1; i > 0 && TradeQuery.EstimateScore(BuildQuery(GetItemOptions(), out hasUnknownStat)) > TradeQuery.ScoreLimit; i--)
-                        SetPickChecked(parsedRows, trimPicks[i], false);
+                    bool isOverLimit()
+                    {
+                        bool hasUnknownStat;
+                        return TradeQuery.EstimateScore(BuildQuery(GetItemOptions(), out hasUnknownStat)) > TradeQuery.ScoreLimit;
+                    }
+                    int kept = trimPicks.Count;
+                    while (kept > 1 && isOverLimit()) SetPickChecked(parsedRows, trimPicks[--kept], false);
+                    // 점수가 큰 조건이 빠져 자리가 남으면, 먼저 뺀 것 중 들어가는 것을 다시 넣는다.
+                    for (int i = kept + 1; i < autoPicks.Count; i++)
+                    {
+                        SetPickChecked(parsedRows, autoPicks[i], true);
+                        if (isOverLimit()) SetPickChecked(parsedRows, autoPicks[i], false);
+                    }
 
                     bdDetail.Visibility = is_detail ? Visibility.Visible : Visibility.Collapsed;
                     UpdateOptionRows();

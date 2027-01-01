@@ -21,7 +21,7 @@ namespace Poe2TradeSearch.Tests
 
         private static string[] Picked(string itemClass, AutoCheckMode mode, params OptionRow[] rows)
         {
-            return AutoCheck.Select(sKo.Rank(rows, itemClass, mode)).Select(p => string.Join("+", p.Rows.Select(r => r.Text))).ToArray();
+            return sKo.Rank(rows, itemClass, mode).Select(p => string.Join("+", p.Rows.Select(r => r.Text))).ToArray();
         }
 
         [Theory]
@@ -33,26 +33,6 @@ namespace Poe2TradeSearch.Tests
         internal void 머리글에서_접두어와_접미어를_구분한다(string header, OptionKind expected)
         {
             Assert.Equal(expected, AutoCheck.AffixOf(header));
-        }
-
-        [Fact]
-        public void 중요한_순서로_여섯_개까지_고른다()
-        {
-            string[] picked = Picked("accessory.amulet", AutoCheckMode.Recommended,
-                P("생명력 최대치 +100", 3), P("에너지 보호막 최대치 +90", 1), P("정신력 +50", 1), P("마나 최대치 +150", 2),
-                S("모든 능력치 +20", 3), S("힘 +30", 2), S("치명타 확률 30% 증가", 1), S("시전 속도 20% 증가", 1));
-            Assert.Equal(6, picked.Length);
-            Assert.DoesNotContain("마나 최대치 +150", picked);
-            Assert.DoesNotContain("힘 +30", picked);
-            Assert.Equal(3, picked.Take(3).Count(x => x.Contains("최대치") || x.Contains("정신력"))); // 핵심 옵션이 앞에 온다 → 한도를 넘으면 뒤에서부터 뺀다
-        }
-
-        [Fact]
-        public void 한쪽이_모자라면_다른_쪽에서_채운다()
-        {
-            string hybrid = "에너지 보호막 42% 증가\n생명력 최대치 +40";
-            Assert.Equal(4, Picked("armour.boots", AutoCheckMode.Recommended,
-                P("이동 속도 35% 증가", 1), P("에너지 보호막 최대치 +45", 1), P("에너지 보호막 42% 증가", 1, hybrid), P("생명력 최대치 +40", 1, hybrid)).Length);
         }
 
         [Fact]
@@ -91,14 +71,6 @@ namespace Poe2TradeSearch.Tests
         }
 
         [Fact]
-        public void 등급이_낮은_보조_옵션은_체크하지_않는다()
-        {
-            Assert.Empty(Picked("armour.boots", AutoCheckMode.Recommended, S("힘 +5", 8)));
-            Assert.Empty(Picked("armour.boots", AutoCheckMode.Rarity, S("힘 +5", 8), P("마나 최대치 +12", 9))); // 마나는 장화 단계표에 없다
-            Assert.Equal(2, Picked("armour.boots", AutoCheckMode.Rarity, S("힘 +30", 1), P("마나 최대치 +100", 1)).Length);
-        }
-
-        [Fact]
         public void 공격_무기는_총_DPS를_먼저_체크하고_피해_옵션은_빼_둔다()
         {
             OptionRow dps = new OptionRow { Kind = OptionKind.TotalDps, Text = "총 DPS" };
@@ -125,28 +97,44 @@ namespace Poe2TradeSearch.Tests
         }
 
         [Fact]
-        public void 드물지만_찾지_않는_옵션은_희소성에서도_뺀다()
+        public void 개수와_등급에_상관없이_전부_고르고_중요한_것을_앞에_둔다()
         {
-            Assert.Empty(Picked("armour.boots", AutoCheckMode.Rarity, S("능력치 요구사항 35% 감소", 1)));
+            string[] picked = Picked("accessory.amulet", AutoCheckMode.Recommended,
+                P("마나 최대치 +150", 2), P("에너지 보호막 최대치 +90", 1), P("정신력 +50", 1), S("힘 +5", 8), S("모든 능력치 +20", 3), S("치명타 확률 30% 증가", 1), S("시전 속도 20% 증가", 1));
+            Assert.Equal(7, picked.Length);
+            Assert.Equal("힘 +5", picked.Last());
         }
 
         [Fact]
-        public void 모두_선택은_등급과_단계표에_상관없이_전부_고른다()
+        public void 드물지만_찾지_않는_옵션은_희소성에서도_맨_뒤다()
+        {
+            Assert.Equal("능력치 요구사항 35% 감소", Picked("armour.boots", AutoCheckMode.Rarity, S("능력치 요구사항 35% 감소", 1), S("힘 +5", 8), P("마나 최대치 +12", 9)).Last());
+        }
+
+        [Fact]
+        public void 단계표에_없는_옵션은_뒤에_둔다()
         {
             OptionRow[] rows = { S("알 수 없는 옵션", 1), S("힘 +5", 8), S("능력치 요구사항 35% 감소", 1), P("마나 최대치 +12", 9), P("이동 속도 35% 증가", 1),
                 S("화염 저항 +40%", 2), S("냉기 저항 +30%", 4), Row(OptionKind.Implicit, "고정") };
-            string[] all = sKo.Rank(rows, "armour.boots", AutoCheckMode.All).Select(p => string.Join("+", p.Rows.Select(r => r.Text))).ToArray();
+            string[] all = sKo.Rank(rows, "armour.boots", AutoCheckMode.Recommended).Select(p => string.Join("+", p.Rows.Select(r => r.Text))).ToArray();
             Assert.Equal(new[] { "이동 속도 35% 증가", "화염 저항 +40%+냉기 저항 +30%", "힘 +5" }, all.Take(3)); // 표에 없는 옵션은 뒤로 가서 먼저 빠진다
             Assert.Equal(new[] { "능력치 요구사항 35% 감소", "마나 최대치 +12", "알 수 없는 옵션" }, all.Skip(3).OrderBy(x => x, StringComparer.Ordinal));
         }
 
         [Fact]
-        public void 모두_선택도_총_DPS에_든_피해_옵션은_따로_고르지_않는다()
+        public void 항상_모두_선택은_추천_순서와_같은_순서다()
+        {
+            OptionRow[] rows = { S("힘 +5", 8), P("마나 최대치 +12", 9), P("이동 속도 35% 증가", 1), S("화염 저항 +40%", 2) };
+            Assert.Equal(Picked("armour.boots", AutoCheckMode.Recommended, rows), Picked("armour.boots", AutoCheckMode.All, rows));
+        }
+
+        [Fact]
+        public void 총_DPS에_든_피해_옵션은_따로_고르지_않는다()
         {
             OptionRow dps = new OptionRow { Kind = OptionKind.TotalDps, Text = "총 DPS" };
             OptionRow[] mods = { P("물리 피해 11~20 추가", 5), P("물리 피해 100% 증가", 3), S("공격 속도 10% 증가", 3), S("힘 +5", 8), S("처치한 적 하나당 생명력 5 획득", 3) };
-            Assert.Equal(3, sKo.Rank(mods.Concat(new[] { dps }).ToList(), "weapon.twosword", AutoCheckMode.All).Count);
-            Assert.Equal(5, sKo.Rank(mods, "weapon.twosword", AutoCheckMode.All).Count); // 총 DPS 줄이 없으면 모두 고른다
+            Assert.Equal(3, sKo.Rank(mods.Concat(new[] { dps }).ToList(), "weapon.twosword", AutoCheckMode.Recommended).Count);
+            Assert.Equal(5, sKo.Rank(mods, "weapon.twosword", AutoCheckMode.Recommended).Count); // 총 DPS 줄이 없으면 모두 고른다
         }
 
         [Fact]
@@ -162,7 +150,7 @@ namespace Poe2TradeSearch.Tests
         public void 영문_아이템도_고른다()
         {
             OptionRow[] rows = { P("35% increased Movement Speed", 1), S("+40% to Fire Resistance", 2) };
-            Assert.Equal(2, AutoCheck.Select(sEn.Rank(rows, "armour.boots", AutoCheckMode.Recommended)).Count);
+            Assert.Equal(2, sEn.Rank(rows, "armour.boots", AutoCheckMode.Recommended).Count);
         }
 
         [Fact]

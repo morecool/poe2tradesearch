@@ -29,6 +29,7 @@ namespace Poe2TradeSearch
         internal readonly List<OptionRow> Rows = new List<OptionRow>();
         internal OptionKind Kind;
         internal bool IsResistance;
+        internal bool IsUnwanted;       // 찾는 사람이 거의 없는 옵션 (자료의 skip)
         internal int Score;             // 추천 순서: 단계(핵심 3, 보통 2, 보조 1)에 등급을 반영한 점수
         internal int Stage;
         internal double TierRatio = 0.5; // 등급 / 전체 등급 수. 작을수록 좋다
@@ -41,9 +42,6 @@ namespace Poe2TradeSearch
     /// </summary>
     internal sealed class AutoCheck
     {
-        internal const int MaxPicks = 6;
-        internal const int PerAffix = 3;
-
         // 총 DPS에 이미 들어 있는 무기 옵션. 총 DPS를 체크하면 따로 체크하지 않는다.
         private static readonly string[] sDpsTexts = { "물리 피해 #% 증가", "물리 피해 #~# 추가", "화염 피해 #~# 추가", "냉기 피해 #~# 추가", "번개 피해 #~# 추가", "카오스 피해 #~# 추가", "공격 속도 #% 증가" };
         private readonly HashSet<string> mDpsKeys;
@@ -123,7 +121,7 @@ namespace Poe2TradeSearch
         }
 
         /// <summary>
-        /// 체크할 만한 조건을 중요한 순서로 돌려준다. 접두어·접미어를 모르던 줄과 전체 등급 수도 자료로 채운다.
+        /// 체크할 조건을 먼저 체크할 순서로 모두 돌려준다. 접두어·접미어를 모르던 줄과 전체 등급 수도 자료로 채운다.
         /// </summary>
         internal List<AutoCheckPick> Rank(IList<OptionRow> rows, string itemClass, AutoCheckMode mode)
         {
@@ -154,11 +152,7 @@ namespace Poe2TradeSearch
 
                 int stage;
                 if (!cls.Group.Stages.TryGetValue(key, out stage)) stage = row.IsResistance ? 2 : 0;
-                if (mode == AutoCheckMode.All)
-                {
-                    if (dps != null && mDpsKeys.Contains(key)) continue;
-                }
-                else if (stage == 0 && (mode == AutoCheckMode.Recommended || options.Count == 0 || cls.Group.Skip.Contains(key))) continue;
+                if (dps != null && mDpsKeys.Contains(key)) continue;
 
                 int score = stage;
                 if (row.TierCount >= 3)
@@ -170,7 +164,7 @@ namespace Poe2TradeSearch
                 AutoCheckPick pick;
                 if (!byKey.TryGetValue(group, out pick))
                 {
-                    byKey[group] = pick = new AutoCheckPick { Kind = row.Kind, IsResistance = row.IsResistance, Stage = stage, Score = score, TierRatio = ratio, Chance = chance };
+                    byKey[group] = pick = new AutoCheckPick { Kind = row.Kind, IsResistance = row.IsResistance, IsUnwanted = stage == 0 && cls.Group.Skip.Contains(key), Stage = stage, Score = score, TierRatio = ratio, Chance = chance };
                     picks.Add(pick);
                 }
                 pick.Rows.Add(row);
@@ -187,10 +181,10 @@ namespace Poe2TradeSearch
                 pick.TierRatio = 0.5;
             }
 
-            // 하위 1/3 등급의 보조 옵션은 자리가 남아도 체크하지 않는다. 모두 선택할 때는 넣되, 단계표에 없는 옵션을 맨 뒤에 둔다.
+            // 찾는 사람이 거의 없는 옵션은 드물어도 맨 뒤에 둔다. 거래소 한도를 넘으면 뒤에서부터 빠진다.
             IEnumerable<AutoCheckPick> sorted = mode == AutoCheckMode.Rarity
-                ? picks.Where(p => p.Score >= (p.Stage > 0 ? 1 : 0)).OrderBy(p => p.Chance).ThenByDescending(p => p.Score)
-                : picks.Where(p => p.Score > 0 || mode == AutoCheckMode.All).OrderBy(p => mode == AutoCheckMode.All && p.Stage == 0).ThenByDescending(p => p.Score).ThenByDescending(p => p.Stage).ThenBy(p => p.TierRatio).ThenBy(p => p.Chance);
+                ? picks.OrderBy(p => p.IsUnwanted).ThenBy(p => p.Chance).ThenByDescending(p => p.Score)
+                : picks.OrderBy(p => p.IsUnwanted).ThenBy(p => p.Stage == 0).ThenByDescending(p => p.Score).ThenByDescending(p => p.Stage).ThenBy(p => p.TierRatio).ThenBy(p => p.Chance);
             List<AutoCheckPick> result = sorted.ToList();
 
             if (dps != null)
@@ -200,16 +194,6 @@ namespace Poe2TradeSearch
                 result.Insert(0, pick);
             }
             return result;
-        }
-
-        /// <summary>접두어 3개와 접미어 3개를 먼저 고르고, 한쪽이 모자라면 남은 것 중 앞에서부터 채운다. 결과는 중요한 순서.</summary>
-        internal static List<AutoCheckPick> Select(List<AutoCheckPick> ranked)
-        {
-            HashSet<AutoCheckPick> chosen = new HashSet<AutoCheckPick>(ranked.Where(p => p.Kind == OptionKind.Prefix).Take(PerAffix)
-                .Concat(ranked.Where(p => p.Kind == OptionKind.Suffix).Take(PerAffix)));
-            foreach (AutoCheckPick pick in ranked)
-                if (chosen.Count < MaxPicks) chosen.Add(pick);
-            return ranked.Where(chosen.Contains).ToList();
         }
 
         /// <summary>

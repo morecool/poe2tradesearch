@@ -74,8 +74,8 @@
             <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                 <TextBlock Text="자동 체크 방식" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <ComboBox Name="cbAutoCheckMode" Width="230" Height="26" ToolTip="마법·희귀 장비를 복사했을 때 체크할 옵션을 고르는 방식입니다">
-                    <ComboBoxItem Content="추천 순서 (최대 6개)" ToolTip="많이 찾는 옵션과 좋은 등급부터 체크합니다"/>
-                    <ComboBoxItem Content="희소성 순서 (최대 6개)" ToolTip="붙을 확률이 낮은 옵션부터 체크합니다"/>
+                    <ComboBoxItem Content="추천 순서" ToolTip="많이 찾는 옵션과 좋은 등급부터 거래소 조건 한도(100점) 안에서 모두 체크합니다"/>
+                    <ComboBoxItem Content="희소성 순서" ToolTip="붙을 확률이 낮은 옵션부터 거래소 조건 한도(100점) 안에서 모두 체크합니다"/>
                     <ComboBoxItem Content="지정 목록 순서" ToolTip="원본 프로그램의 목록에 있는 옵션만 체크합니다. 거래소 조건 한도(100점)를 넘으면 덜 중요한 것부터 뺍니다"/>
                     <ComboBoxItem Content="항상 모두 선택" ToolTip="접두어와 접미어를 모두 체크합니다. 거래소 조건 한도(100점)를 넘으면 덜 중요한 것부터 뺍니다"/>
                 </ComboBox>
