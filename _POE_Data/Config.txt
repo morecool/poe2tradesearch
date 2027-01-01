@@ -1,6 +1,6 @@
 {
 	"options":{
-			"league":"Forbidden Rites",
+			"league":"Conquerors of Wraeclast",
 			"server_timeout":5,
 			"server_redirect":false,
 			"search_before_day":7,

@@ -491,26 +491,19 @@ namespace Poe2TradeSearch
             isSuccess = false;
             try
             {
-                int serverIdx = (tradeServer == 1) ? 1 : 0;
-                string url = RS.LeaguesApi[serverIdx];
-                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(new Uri(url));
-                request.CookieContainer = new CookieContainer();
-                request.UserAgent = RS.UserAgent;
-                request.Timeout = 5000;
-                request.Method = WebRequestMethods.Http.Get;
-
-                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-                using (StreamReader streamReader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                List<LeagueEntry> list = RequestLeagues((tradeServer == 1) ? 1 : 0);
+                if (list.Count > 0)
                 {
-                    string json = streamReader.ReadToEnd();
-                    LeagueResult data = Json.Deserialize<LeagueResult>(json);
-                    if (data?.Result != null && data.Result.Length > 0)
+                    // 글로벌 거래소는 영문 이름만 준다. 한글 이름을 모르는 리그가 있을 때만 한국 거래소에 묻는다.
+                    if (tradeServer == 1 && list.Exists(x => !LeagueName.IsKnown(x.Id)))
                     {
-                        var list = new List<LeagueEntry>(data.Result);
-                        RS.ActiveLeagues = list;
-                        isSuccess = true;
-                        return list;
+                        try { RequestLeagues(0); }
+                        catch (Exception ex) { AppLog.Write("[LEAGUE] 한글 이름 받기 실패: " + ex.Message + "\r\n"); }
                     }
+
+                    RS.ActiveLeagues = list;
+                    isSuccess = true;
+                    return list;
                 }
             }
             catch (Exception ex)
@@ -520,15 +513,32 @@ namespace Poe2TradeSearch
             return RS.ActiveLeagues != null && RS.ActiveLeagues.Count > 0 ? RS.ActiveLeagues : GetFallbackLeagues();
         }
 
+        // 리그 목록을 받는다. 한국 거래소(0)의 한글 이름은 LeagueName에 기억해 둔다.
+        private static List<LeagueEntry> RequestLeagues(int serverIdx)
+        {
+            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(new Uri(RS.LeaguesApi[serverIdx]));
+            request.CookieContainer = new CookieContainer();
+            request.UserAgent = RS.UserAgent;
+            request.Timeout = 5000;
+            request.Method = WebRequestMethods.Http.Get;
+
+            using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+            using (StreamReader streamReader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+            {
+                LeagueResult data = Json.Deserialize<LeagueResult>(streamReader.ReadToEnd());
+                var list = new List<LeagueEntry>(data?.Result ?? new LeagueEntry[0]);
+                if (serverIdx == 0) list.ForEach(x => LeagueName.Learn(x.Id, x.Text));
+                return list;
+            }
+        }
+
         // 네트워크 불가 시 사용할 기본 리그 목록 폴백
         internal static List<LeagueEntry> GetFallbackLeagues()
         {
             return new List<LeagueEntry>
             {
-                new LeagueEntry { Id = "Forbidden Rites", Text = "금단의 의식" },
-                new LeagueEntry { Id = "HC Forbidden Rites", Text = "HC Forbidden Rites" },
-                new LeagueEntry { Id = "Runes of Aldur", Text = "알두르의 룬" },
-                new LeagueEntry { Id = "HC Runes of Aldur", Text = "HC Runes of Aldur" },
+                new LeagueEntry { Id = "Conquerors of Wraeclast", Text = "레이클라스트의 정복자들" },
+                new LeagueEntry { Id = "HC Conquerors of Wraeclast", Text = "HC Conquerors of Wraeclast" },
                 new LeagueEntry { Id = "Standard", Text = "스탠다드" },
                 new LeagueEntry { Id = "Hardcore", Text = "하드코어" }
             };

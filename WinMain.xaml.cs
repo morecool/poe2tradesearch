@@ -223,6 +223,7 @@ namespace Poe2TradeSearch
                 if (success && list != null && list.Count > 0)
                 {
                     EnsureValidLeague(list);
+                    Dispatcher.BeginInvoke(new Action(UpdateTitle)); // 방금 받은 한글 이름 반영
                 }
             });
         }
@@ -1018,7 +1019,7 @@ namespace Poe2TradeSearch
             {
                 leagueName = RS.DefaultLeague;
             }
-            this.Title = "POE2 거래소 검색 - " + leagueName;
+            this.Title = "POE2 거래소 검색 - " + LeagueName.ToKorean(leagueName);
         }
 
         /// <summary>

@@ -425,9 +425,7 @@ namespace Poe2TradeSearch
             {
                 var item = new System.Windows.Controls.ComboBoxItem();
                 item.Tag = entry.Id;
-                item.Content = (!string.IsNullOrEmpty(entry.Text) && entry.Text != entry.Id)
-                    ? $"{entry.Text} ({entry.Id})"
-                    : entry.Id;
+                item.Content = LeagueName.ToKorean(entry.Id);
 
                 cbLeague.Items.Add(item);
                 if (entry.Id != null && entry.Id.Equals(selectedLeague, StringComparison.OrdinalIgnoreCase))

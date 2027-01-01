@@ -17,7 +17,7 @@ namespace Poe2TradeSearch
         internal static string[] ExchangeApi = { "https://poe.kakaogames.com/api/trade2/exchange/poe2/", "https://www.pathofexile.com/api/trade2/exchange/poe2/" };
         internal static string[] LeaguesApi = { "https://poe.kakaogames.com/api/trade2/data/leagues", "https://www.pathofexile.com/api/trade2/data/leagues" };
 
-        internal static string DefaultLeague = "Forbidden Rites";
+        internal static string DefaultLeague = "Conquerors of Wraeclast";
         internal static List<LeagueEntry> ActiveLeagues = new List<LeagueEntry>();
 
         internal static string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36";
