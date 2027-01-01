@@ -21,7 +21,11 @@ $application.InitializeComponent()
 $type = $assembly.GetType("Poe2TradeSearch.WinMain")
 $win = [Activator]::CreateInstance($type)
 
-function Call($name, [object[]]$arguments = @()) { return , $type.GetMethod($name, $flags).Invoke($win, $arguments) }
+function Call($name, [object[]]$arguments = @()) {
+    $method = $type.GetMethods($flags) | Where-Object { $_.Name -eq $name -and $_.GetParameters().Count -eq $arguments.Count } | Select-Object -First 1
+    if (-not $method) { throw "$name 함수가 없습니다" }
+    return $method.Invoke($win, $arguments)
+}
 function Save($name, $window = $win, $width = 500) {
     $element = $window.Content
     $window.Dispatcher.Invoke([Action] { }, [Windows.Threading.DispatcherPriority]::ApplicationIdle)
