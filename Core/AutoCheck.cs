@@ -20,7 +20,8 @@ namespace Poe2TradeSearch
         internal string ModText = "";   // 한 옵션이 여러 줄이면 모두 합친 문구
         internal int Tier;              // 1이 최고, 0 = 모름
         internal int TierCount;         // 전체 등급 수, 0 = 모름
-        internal bool IsResistance;     // 저항 합산으로 묶을 수 있는 줄
+        internal int ResistanceCount;   // 총 저항에 몇 번 더해지는지 (두 저항이 한 줄이면 2). 저항이 아니면 0
+        internal bool IsResistance { get { return ResistanceCount > 0; } }
     }
 
     /// <summary>체크할 조건 하나. 같은 옵션이 두 줄이거나 저항이 여러 줄이면 여러 줄을 묶는다.</summary>
@@ -30,6 +31,7 @@ namespace Poe2TradeSearch
         internal OptionKind Kind;
         internal bool IsResistance;
         internal bool IsUnwanted;       // 찾는 사람이 거의 없는 옵션 (자료의 skip)
+        internal bool NeedsTotal { get { return IsResistance && Rows.Sum(r => r.ResistanceCount) > 1; } } // 합계로 찾아야 하는지
         internal int Score;             // 추천 순서: 단계(핵심 3, 보통 2, 보조 1)에 등급을 반영한 점수
         internal int Stage;
         internal double TierRatio = 0.5; // 등급 / 전체 등급 수. 작을수록 좋다
@@ -173,11 +175,11 @@ namespace Poe2TradeSearch
                 pick.Chance = Math.Min(pick.Chance, chance);
             }
 
-            // 저항은 종류별 등급보다 합계가 중요하다 → 여러 줄이면 한 단계 올린다.
+            // 저항은 종류별 등급보다 합계가 중요하다 → 두 가지 이상이면 한 단계 올린다.
             foreach (AutoCheckPick pick in picks.Where(p => p.IsResistance))
             {
                 pick.Stage = 2;
-                pick.Score = pick.Rows.Count > 1 ? 3 : 2;
+                pick.Score = pick.NeedsTotal ? 3 : 2;
                 pick.TierRatio = 0.5;
             }
 

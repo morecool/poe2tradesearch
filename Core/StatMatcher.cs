@@ -15,7 +15,9 @@ namespace Poe2TradeSearch
         internal List<FilterEntrie> Candidates = new List<FilterEntrie>();  // 비고정/분열된/제작된 등 종류별 후보
         internal double Min = None;
         internal double Max = None;
-        internal bool IsResistance;
+        internal string StatId = "";                                        // "stat_123" (대표 stat)
+        internal int ResistanceCount;                                       // 총 저항에 몇 번 더해지는지. 저항이 아니면 0
+        internal bool IsResistance { get { return ResistanceCount > 0; } }
         internal bool HasLocal;                                             // 로컬(특정) stat이면 유사로 바꾸지 않는다
     }
 
@@ -148,7 +150,8 @@ namespace Poe2TradeSearch
                     if (match.Entry == null)
                     {
                         match.Entry = entrie;
-                        match.IsResistance = RS.lResistance.ContainsKey(StatIdOf(entrie));
+                        match.StatId = StatIdOf(entrie);
+                        match.ResistanceCount = PseudoTotal.Weight(PseudoTotal.Resistance, match.StatId);
                         match.Min = ValueAt(numbers, idxMin, wasDecrease);
                         match.Max = ValueAt(numbers, idxMax, wasDecrease);
                     }

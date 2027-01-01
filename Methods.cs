@@ -78,6 +78,7 @@ namespace Poe2TradeSearch
             cbPriceListCount.SelectedIndex = (int)Math.Ceiling(mConfigData.Options.SearchPriceCount / 20) - 1;
             tbPriceFilterMin.Text = mConfigData.Options.SearchPriceMin > 0 ? mConfigData.Options.SearchPriceMin.ToString() : "";
 
+            mItemMods.Clear();
             for (int i = 0; i < 10; i++)
             {
                 ((ComboBox)this.FindName("cbOpt" + i)).Items.Clear();
@@ -94,6 +95,7 @@ namespace Poe2TradeSearch
                 ((TextBlock)this.FindName("tbOpt" + i + "_T")).Text = ""; // 등급 컬럼 초기화
                 ((CheckBox)this.FindName("tbOpt" + i + "_3")).IsChecked = false;
                 ((CheckBox)this.FindName("tbOpt" + i + "_3")).Visibility = Visibility.Hidden;
+                ((CheckBox)this.FindName("tbOpt" + i + "_3")).ToolTip = TotalResistanceTip;
                 ((FrameworkElement)this.FindName("tbOpt" + i + "_T")).ToolTip = null;
                 SetFilterObjectColor(i, null);
                 ShowOptionBar(i, OptionKind.Other);
@@ -629,8 +631,8 @@ namespace Poe2TradeSearch
                 if (row.Index < 0 || !pick.Rows.Contains(row.Option)) continue;
                 ((CheckBox)this.FindName("tbOpt" + row.Index + "_2")).IsChecked = value;
                 row.Filter.disabled = !value;
-                // 저항이 여러 줄이면 합계 하나로 찾아야 조건 하나로 센다.
-                if (pick.IsResistance && pick.Rows.Count > 1) ((CheckBox)this.FindName("tbOpt" + row.Index + "_3")).IsChecked = value;
+                // 저항이 두 가지 이상이면 합계 하나로 찾아야 조건 하나로 센다.
+                if (pick.NeedsTotal) ((CheckBox)this.FindName("tbOpt" + row.Index + "_3")).IsChecked = value;
             }
         }
 
@@ -798,7 +800,13 @@ namespace Poe2TradeSearch
                                 }
                                 continue;
                             }
-                            if (asOpt[j].IndexOf("(rune)") > -1) continue;
+                            if (asOpt[j].IndexOf("(rune)") > -1)
+                            {
+                                // 룬은 줄로 보여 주지 않지만 유사 총합에는 들어간다. "결속됨:" 효과는 다른 stat이라 저절로 빠진다.
+                                StatMatch rune = mStatMatchers[z]?.Find(asOpt[j].Replace("(rune)", "").Trim(), cate_ids[0], false);
+                                if (rune != null && rune.Min != StatMatch.None) mItemMods.Add(new ItemMod { Stat = rune.StatId, Value = rune.Min, IsHidden = true });
+                                continue;
+                            }
 
                             string optLine = Regex.Replace(asOpt[j], @"\s*—\s*변경이 불가능한 값$", "");
 
@@ -876,7 +884,7 @@ namespace Poe2TradeSearch
                                         int.TryParse(currentTier.TrimStart('T'), out tier);
                                         parsedRows.Add(new ParsedRow
                                         {
-                                            Option = new OptionRow { Kind = isFixed ? OptionKind.Implicit : currentAffix, Text = optLine, ModText = currentModText, Tier = tier, IsResistance = match.IsResistance },
+                                            Option = new OptionRow { Kind = isFixed ? OptionKind.Implicit : currentAffix, Text = optLine, ModText = currentModText, Tier = tier, ResistanceCount = match.ResistanceCount },
                                             Match = match,
                                             IsCrafted = optLine.IndexOf("(crafted)") > -1,
                                             Filter = new Itemfilter { id = currentSectionType, text = match.Entry.Text, max = match.Max, min = match.Min, disabled = true }
@@ -1115,6 +1123,10 @@ namespace Poe2TradeSearch
                             FillOptionRow(row, checkMode == AutoCheckMode.Listed);
                             itemfilters.Add(row.Filter);
                         }
+                        foreach (ParsedRow row in parsedRows)
+                            if (row.Match != null && row.Filter.min != 99999)
+                                mItemMods.Add(new ItemMod { Stat = row.Match.StatId, Value = row.Filter.min, IsHidden = row.Option.Kind == OptionKind.Implicit || row.Index < 0, Row = row.Index });
+                        ShowTotalTips();
                     }
                     FillOptionRows();
 
@@ -1430,6 +1442,7 @@ namespace Poe2TradeSearch
             itemOption.RarityAt = (byte)(cbRarity.Items.Count > 1 ? cbRarity.SelectedIndex : 0);
 
             int total_res_idx = -1;
+            Dictionary<string, List<int>> totalRows = new Dictionary<string, List<int>>(); // 유사 총합 → 그 조건으로 체크한 줄
 
             for (int i = 0; i < 10; i++)
             {
@@ -1445,20 +1458,29 @@ namespace Poe2TradeSearch
 
                     if (itemfilter.disabled == false && ((CheckBox)this.FindName("tbOpt" + i + "_3")).IsChecked == true)
                     {
+                        // 두 저항이 한 줄이면 두 번, 모든 원소 저항은 세 번 더해진다.
+                        ItemMod mod = mItemMods.Find(m => m.Row == i);
+                        int count = mod == null ? 1 : Math.Max(1, PseudoTotal.Weight(PseudoTotal.Resistance, mod.Stat));
+                        if (itemfilter.min != 99999) itemfilter.min *= count;
+                        if (itemfilter.max != 99999) itemfilter.max *= count;
+                        AddTotalRow(totalRows, "pseudo." + PseudoTotal.Resistance, i);
+
                         if (total_res_idx == -1)
                             total_res_idx = itemOption.itemfilters.Count;
                         else
                         {
-                            itemOption.itemfilters[total_res_idx].min += itemfilter.min == 99999 ? 0 : itemfilter.min;
-                            itemOption.itemfilters[total_res_idx].max += itemfilter.max == 99999 ? 0 : itemfilter.max;
+                            Itemfilter total = itemOption.itemfilters[total_res_idx];
+                            if (itemfilter.min != 99999) total.min = (total.min == 99999 ? 0 : total.min) + itemfilter.min;
+                            total.max = total.max == 99999 || itemfilter.max == 99999 ? 99999 : total.max + itemfilter.max; // 상한이 없는 줄이 있으면 합계도 없다
                             continue;
                         }
 
-                        itemfilter.id = "pseudo.pseudo_total_resistance";
+                        itemfilter.id = "pseudo." + PseudoTotal.Resistance;
                     }
                     else
                     {
                         itemfilter.id = ((FilterEntrie)comboBox.SelectedItem).ID;
+                        if (!itemfilter.disabled) AddTotalRow(totalRows, itemfilter.id, i);
                     }
 
                     itemOption.itemfilters.Add(itemfilter);
@@ -1467,7 +1489,43 @@ namespace Poe2TradeSearch
 
             MergeSameStats(itemOption.itemfilters, ckExact.IsChecked == true);
 
+            // 유사 조건은 고정·룬 등까지 더한 총합과 비교된다.
+            foreach (Itemfilter filter in itemOption.itemfilters)
+            {
+                if (filter.disabled || !totalRows.TryGetValue(filter.id, out List<int> rows)) continue;
+                double extra = PseudoTotal.Extra(filter.id.Substring("pseudo.".Length), mItemMods, rows);
+                if (filter.min != 99999) filter.min += extra;
+                if (filter.max != 99999) filter.max += extra;
+            }
+
             return itemOption;
+        }
+
+        private static void AddTotalRow(Dictionary<string, List<int>> totalRows, string id, int row)
+        {
+            if (!id.StartsWith("pseudo.")) return;
+            if (!totalRows.TryGetValue(id, out List<int> rows)) totalRows[id] = rows = new List<int>();
+            rows.Add(row);
+        }
+
+        // 이 아이템의 옵션 값. 유사 총합을 계산할 때 쓴다.
+        private readonly List<ItemMod> mItemMods = new List<ItemMod>();
+        private const string TotalResistanceTip = "체크하면 저항을 종류와 관계없이 합산해서 찾습니다";
+
+        // 저항 합산 체크박스에 마우스를 올리면 무엇이 더해지는지 보여 준다.
+        private void ShowTotalTips()
+        {
+            double hidden = PseudoTotal.Extra(PseudoTotal.Resistance, mItemMods, new int[0]);
+            double total = hidden;
+            foreach (ItemMod mod in mItemMods)
+                if (!mod.IsHidden) total += mod.Value * PseudoTotal.Weight(PseudoTotal.Resistance, mod.Stat);
+            foreach (ItemMod mod in mItemMods)
+            {
+                int count = PseudoTotal.Weight(PseudoTotal.Resistance, mod.Stat);
+                if (mod.Row < 0 || count == 0) continue;
+                ((CheckBox)this.FindName("tbOpt" + mod.Row + "_3")).ToolTip = TotalResistanceTip + "\n이 아이템의 총 저항 " + total + "%"
+                    + (hidden != 0 ? " (고정·룬 " + hidden + "% 포함)" : "") + (count > 1 ? "\n이 줄은 " + count + "가지 저항이라 " + count + "배로 더합니다" : "");
+            }
         }
 
         /// <summary>

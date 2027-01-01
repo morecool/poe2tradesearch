@@ -16,7 +16,7 @@ namespace Poe2TradeSearch.Tests
         private static OptionRow S(string text, int tier = 0, string mod = "") { return Row(OptionKind.Suffix, text, tier, mod); }
         private static OptionRow Row(OptionKind kind, string text, int tier = 0, string mod = "")
         {
-            return new OptionRow { Kind = kind, Text = text, Tier = tier, ModText = mod == "" ? text : mod, IsResistance = text.Contains("저항 +") && !text.Contains("원소 저항") };
+            return new OptionRow { Kind = kind, Text = text, Tier = tier, ModText = mod == "" ? text : mod, ResistanceCount = !text.Contains("저항 +") ? 0 : text.StartsWith("모든 원소") ? 3 : text.Contains(" 및 ") ? 2 : 1 };
         }
 
         private static string[] Picked(string itemClass, AutoCheckMode mode, params OptionRow[] rows)
@@ -40,6 +40,16 @@ namespace Poe2TradeSearch.Tests
         {
             Assert.Equal(new[] { "생명력 최대치 +143", "화염 저항 +40%+냉기 저항 +30%+카오스 저항 +20%" },
                 Picked("accessory.belt", AutoCheckMode.Recommended, P("생명력 최대치 +143", 1), S("화염 저항 +40%", 2), S("냉기 저항 +30%", 4), S("카오스 저항 +20%", 2)));
+        }
+
+        [Fact]
+        public void 두_저항이_한_줄인_옵션도_합계로_찾는다()
+        {
+            List<AutoCheckPick> picks = sKo.Rank(new[] { S("화염 저항 +38%"), S("냉기 및 카오스 저항 +15%") }, "armour.helmet", AutoCheckMode.Recommended);
+            Assert.Equal(2, Assert.Single(picks).Rows.Count);
+            Assert.True(picks[0].NeedsTotal);
+            Assert.True(sKo.Rank(new[] { S("모든 원소 저항 +15%") }, "accessory.ring", AutoCheckMode.Recommended)[0].NeedsTotal);
+            Assert.False(sKo.Rank(new[] { S("화염 저항 +38%") }, "armour.helmet", AutoCheckMode.Recommended)[0].NeedsTotal);
         }
 
         [Fact]
