@@ -20,6 +20,7 @@ namespace Poe2TradeSearch
         internal string Text = "";      // 게임에서 복사한 문구 (숫자가 있어도 된다)
         internal string ModText = "";   // 한 옵션이 여러 줄이면 모두 합친 문구
         internal int Tier;              // 1이 최고, 0 = 모름
+        internal bool IsVariable;       // 값이 변하는 옵션 (굴림 범위가 표시됨)
         internal int TierCount;         // 전체 등급 수, 0 = 모름
         internal int ElementalCount;    // 원소 저항 총합에 몇 번 더해지는지 (모든 원소 저항은 3). 원소 저항이 아니면 0
         internal int ChaosCount;        // 카오스 저항 총합에 몇 번 더해지는지
@@ -225,6 +226,44 @@ namespace Poe2TradeSearch
                 result.Insert(i, pick);
             }
             return result;
+        }
+
+        /// <summary>
+        /// 고유 아이템: 값이 변하는 옵션만 화면 순서대로 고른다. 고정 옵션은 같은 이름이면 똑같아 조건으로 쓸모가 없다.
+        /// 최종 수치에 들어 있는 옵션은 그 수치로 대신한다.
+        /// </summary>
+        internal List<AutoCheckPick> PickVariable(IList<OptionRow> rows)
+        {
+            OptionRow dps = rows.FirstOrDefault(r => r.Kind == OptionKind.TotalDps);
+            List<OptionRow> finals = rows.Where(r => r.Kind == OptionKind.Final).ToList();
+            List<AutoCheckPick> first = new List<AutoCheckPick>(), rest = new List<AutoCheckPick>();
+            Dictionary<string, AutoCheckPick> byKey = new Dictionary<string, AutoCheckPick>();
+
+            Action<List<AutoCheckPick>, string, OptionRow> add = (list, group, row) =>
+            {
+                AutoCheckPick pick;
+                if (!byKey.TryGetValue(group, out pick))
+                {
+                    byKey[group] = pick = new AutoCheckPick { Kind = row.Kind, IsElemental = group == "#elemental", IsChaos = group == "#chaos" };
+                    list.Add(pick);
+                }
+                if (!pick.Rows.Contains(row)) pick.Rows.Add(row);
+            };
+
+            foreach (OptionRow row in rows)
+            {
+                if (!row.IsVariable || row.Kind != OptionKind.Prefix && row.Kind != OptionKind.Suffix && row.Kind != OptionKind.Other) continue;
+                string key = KeyOf(row.Text);
+                List<OptionRow> covering = finals.FindAll(f => mCovered[f.FinalId].Contains(key));
+                if (dps != null && mCovered["dps"].Contains(key)) covering.Add(dps);
+
+                foreach (OptionRow final in covering) add(first, "#" + final.Kind + final.FinalId, final);
+                if (covering.Count > 0) continue;
+                if (row.ElementalCount > 0) add(rest, "#elemental", row);
+                if (row.ChaosCount > 0) add(rest, "#chaos", row);
+                if (!row.IsResistance) add(rest, key, row);
+            }
+            return first.Concat(rest).ToList();
         }
 
         // 베이스에 늘 있는 수치라 옵션이 붙지 않았으면 조건으로 쓸 만하지 않은 것

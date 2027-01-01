@@ -726,6 +726,7 @@ namespace Poe2TradeSearch
                     List<Itemfilter> itemfilters = new List<Itemfilter>();          // 화면의 줄과 번호가 같다
                     List<ParsedRow> parsedRows = new List<ParsedRow>();
                     List<AutoCheckPick> autoPicks = new List<AutoCheckPick>();      // 자동으로 체크한 조건 (중요한 순서)
+                    bool checkVariable = false;                                     // 고유 아이템: 값이 변하는 옵션만 체크한다
                     List<AutoCheckPick> trimPicks = autoPicks;                      // 한도를 넘으면 뒤에서부터 뺄 조건
 
                     // 등급과 드문 정도를 아는 마법·희귀 장비만 중요도 순서로 고른다. 나머지는 지정 목록(Parser.txt의 checked)에 있는 옵션을 체크한다.
@@ -848,6 +849,8 @@ namespace Poe2TradeSearch
                                 }
                             }
 
+                            bool isVariable = StatMatcher.HasRollRange(optLine);
+
                             // 최저값 검색: 같은 등급(tier)의 최소 굴림값으로 바꾼다.
                             if (ckMinTier.IsChecked == true && mStatMatchers[z] != null)
                                 optLine = mStatMatchers[z].ToLowestRoll(optLine);
@@ -894,7 +897,7 @@ namespace Poe2TradeSearch
                                         int.TryParse(currentTier.TrimStart('T'), out tier);
                                         parsedRows.Add(new ParsedRow
                                         {
-                                            Option = new OptionRow { Kind = isFixed ? OptionKind.Implicit : currentAffix, Text = optLine, ModText = currentModText, Tier = tier, ElementalCount = match.ElementalCount, ChaosCount = match.ChaosCount },
+                                            Option = new OptionRow { Kind = isFixed ? OptionKind.Implicit : currentAffix, Text = optLine, ModText = currentModText, Tier = tier, ElementalCount = match.ElementalCount, ChaosCount = match.ChaosCount, IsVariable = isVariable },
                                             Match = match,
                                             IsCrafted = optLine.IndexOf("(crafted)") > -1,
                                             Filter = new Itemfilter { id = currentSectionType, text = match.Entry.Text, max = match.Max, min = match.Min, disabled = true }
@@ -1141,11 +1144,15 @@ namespace Poe2TradeSearch
                         trimPicks = canRank && checkMode == AutoCheckMode.Listed
                             ? autoCheck.Rank(options.FindAll(o => o.Kind != OptionKind.TotalDps && o.Kind != OptionKind.Final), checkClass, AutoCheckMode.Recommended) : autoPicks;
 
+                        // 옵션 설명({ … })이 없는 글에는 굴림 범위도 없어 구분할 수 없다 → 그때는 모두 체크한다.
+                        checkVariable = autoCheck != null && rarity_id == "unique" && mConfigData.Options.AutoCheckUnique && Regex.IsMatch(itemTextNorm, @"^\{ .+ \}", RegexOptions.Multiline);
+                        if (checkVariable) autoPicks = trimPicks = autoCheck.PickVariable(options);
+
                         foreach (OptionRow option in AutoCheck.Arrange(options, ranked, 10))
                         {
                             ParsedRow row = parsedRows.Find(r => r.Option == option);
                             row.Index = itemfilters.Count;
-                            FillOptionRow(row, checkMode == AutoCheckMode.Listed);
+                            FillOptionRow(row, checkMode == AutoCheckMode.Listed && !checkVariable);
                             itemfilters.Add(row.Filter);
                         }
                         foreach (ParsedRow row in parsedRows)
@@ -1199,11 +1206,11 @@ namespace Poe2TradeSearch
                             else if (checkMode == AutoCheckMode.Listed && cate_ids[0] != "" && ((ComboBox)this.FindName("cbOpt" + i)).SelectedIndex > -1)
                             {
                                 if ((string)((ComboBox)this.FindName("cbOpt" + i)).SelectedValue != RS.lFilterType["crafted"]
-                                    && (isTabletUses || (mConfigData.Options.AutoCheckUnique && rarity_id == "unique")
+                                    && (isTabletUses || !checkVariable && ((mConfigData.Options.AutoCheckUnique && rarity_id == "unique")
                                     || (Array.Find(mParserData.Checked.Entries, x => {
                                         string cleanIfilterText = ifilter.text.Replace("(특정)", "").Replace(" (Local)", "").Trim();
                                         return (x.Text[z] == ifilter.text || x.Text[z] == cleanIfilterText) && x.Id.IndexOf(cate_ids[0] + "/") > -1;
-                                    }) != null)))
+                                    }) != null))))
                                 {
                                     ((CheckBox)this.FindName("tbOpt" + i + "_2")).IsChecked = true;
                                     itemfilters[i].disabled = false;

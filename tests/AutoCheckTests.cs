@@ -129,6 +129,47 @@ namespace Poe2TradeSearch.Tests
             Assert.Equal(new[] { "최종 spirit" }, Picked("weapon.sceptre", AutoCheckMode.Recommended, P("정신력 50% 증가", 1), Final("spirit")));
         }
 
+        private static OptionRow U(string text) { OptionRow row = Row(OptionKind.Other, text); row.IsVariable = StatMatcher.HasRollRange(text); return row; }
+
+        private static string[] Variable(params OptionRow[] rows)
+        {
+            return sKo.PickVariable(rows).Select(p => string.Join("+", p.Rows.Select(r => r.Text))).ToArray();
+        }
+
+        [Theory]
+        [InlineData("생명력 최대치 +44(40-60)", true)]
+        [InlineData("화염 저항 +20(18-24)%", true)]
+        [InlineData("화염 저항 +20%(18-24%)", true)]
+        [InlineData("물리 피해 10(9-11)~15(14-17) 추가", true)]
+        [InlineData("플라스크 충전 소모량 24(25-23)% 감소", true)]
+        [InlineData("힘 -12(-20--10)", true)]
+        [InlineData("금(자수정-토파즈)의 유산", true)]
+        [InlineData("소환수의 부활 속도 50% 가속", false)]
+        [InlineData("소환수의 부활 속도 50(50-50)% 가속", false)]
+        [InlineData("이동 속도 20% 증가 (desecrated)", false)]
+        public void 굴림_범위로_변동_옵션을_구분한다(string line, bool expected)
+        {
+            Assert.Equal(expected, StatMatcher.HasRollRange(line));
+        }
+
+        [Fact]
+        public void 고유_아이템은_값이_변하는_옵션만_고른다()
+        {
+            OptionRow life = U("생명력 최대치 +44(40-60)"), mana = U("마나 최대치 +32(30-50)"), shield = U("소환수가 자신의 최대 생명력의 30(20-30)%를 추가 에너지 보호막 최대치로 획득"),
+                chaos = U("소환수의 카오스 저항 +22(17-23)%"), speed = U("소환수의 부활 속도 50% 가속"), fixedRow = Row(OptionKind.Implicit, "고정 +5(4-6)");
+            fixedRow.IsVariable = true; chaos.ChaosCount = 0;
+            Assert.Equal(new[] { life.Text, mana.Text, shield.Text, chaos.Text }, Variable(fixedRow, life, mana, shield, chaos, speed, Final("es")));
+            Assert.Empty(Variable(speed, Final("es")));
+        }
+
+        [Fact]
+        public void 고유_아이템도_최종_수치에_든_변동_옵션은_그_수치로_찾는다()
+        {
+            OptionRow dps = new OptionRow { Kind = OptionKind.TotalDps, Text = "총 DPS" };
+            Assert.Equal(new[] { "최종 ar", "최종 es", "생명력 최대치 +44(40-60)" }, Variable(U("생명력 최대치 +44(40-60)"), U("방어도 및 에너지 보호막 80(60-100)% 증가"), Final("ar"), Final("es")));
+            Assert.Equal(new[] { "총 DPS" }, Variable(U("물리 피해 110(100-120)% 증가"), U("공격 속도 10(8-12)% 증가"), U("치명타 확률 30% 증가"), dps, Final("crit")));
+        }
+
         [Fact]
         public void 희소성은_같은_쪽_가중치로_계산한다()
         {

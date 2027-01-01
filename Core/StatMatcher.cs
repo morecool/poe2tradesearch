@@ -100,6 +100,14 @@ namespace Poe2TradeSearch
                 });
         }
 
+        /// <summary>값이 변하는 옵션인지. 게임은 "44(40-60)"처럼 굴림 범위를 함께 보여 주고, 고정된 옵션에는 범위가 없다.</summary>
+        internal static bool HasRollRange(string line)
+        {
+            foreach (Match range in Regex.Matches(line ?? "", @"\(([^()]+?)%?-([^()]+?)%?\)"))
+                if (range.Groups[1].Value != range.Groups[2].Value) return true;
+            return false;
+        }
+
         private static double ToNumber(string text)
         {
             return double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out double value) ? value : StatMatch.None;
