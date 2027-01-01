@@ -104,6 +104,31 @@ namespace Poe2TradeSearch.Tests
             Assert.DoesNotContain("총 DPS", Picked("weapon.wand", AutoCheckMode.Recommended, dps));
         }
 
+        private static OptionRow Final(string id) { return new OptionRow { Kind = OptionKind.Final, FinalId = id, Text = "최종 " + id }; }
+
+        [Fact]
+        public void 방어구는_최종_수치를_먼저_고르고_거기_든_옵션은_빼_둔다()
+        {
+            string hybrid = "에너지 보호막 42% 증가\n생명력 최대치 +40";
+            foreach (AutoCheckMode mode in new[] { AutoCheckMode.Recommended, AutoCheckMode.Rarity })
+            {
+                string[] picked = Picked("armour.helmet", mode, P("에너지 보호막 최대치 +45", 1), P("방어도 및 에너지 보호막 60% 증가", 2), P("에너지 보호막 42% 증가", 1, hybrid), P("생명력 최대치 +40", 1, hybrid),
+                    S("에너지 보호막 재충전 속도 19% 증가", 1), S("치명타 확률 20% 증가", 2), Final("ar"), Final("es"));
+                Assert.Equal(new[] { "최종 ar", "최종 es" }, picked.Take(2));
+                Assert.Equal(new[] { "생명력 최대치 +40", "에너지 보호막 재충전 속도 19% 증가", "치명타 확률 20% 증가" }, picked.Skip(2).OrderBy(x => x, StringComparer.Ordinal));
+            }
+        }
+
+        [Fact]
+        public void 치명타와_막기는_옵션이_있을_때만_최종_수치로_고른다()
+        {
+            OptionRow dps = new OptionRow { Kind = OptionKind.TotalDps, Text = "총 DPS" };
+            Assert.Equal(new[] { "총 DPS", "최종 crit" }, Picked("weapon.bow", AutoCheckMode.Recommended, S("치명타 확률 30% 증가", 1), dps, Final("crit")));
+            Assert.Equal(new[] { "총 DPS" }, Picked("weapon.bow", AutoCheckMode.Recommended, dps, Final("crit")));
+            Assert.Equal(new[] { "최종 ar", "최종 block" }, Picked("armour.shield", AutoCheckMode.Recommended, P("막기 확률 30% 증가", 1), Final("ar"), Final("block")));
+            Assert.Equal(new[] { "최종 spirit" }, Picked("weapon.sceptre", AutoCheckMode.Recommended, P("정신력 50% 증가", 1), Final("spirit")));
+        }
+
         [Fact]
         public void 희소성은_같은_쪽_가중치로_계산한다()
         {

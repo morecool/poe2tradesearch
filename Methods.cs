@@ -88,6 +88,7 @@ namespace Poe2TradeSearch
 
                 ((TextBox)this.FindName("tbOpt" + i)).Text = "";
                 ((TextBox)this.FindName("tbOpt" + i)).ClearValue(Control.BackgroundProperty);
+                ((TextBox)this.FindName("tbOpt" + i)).ToolTip = ((TextBox)this.FindName("tbOpt" + i + "_0")).ToolTip = null;
                 ((TextBox)this.FindName("tbOpt" + i + "_0")).Text = "";
                 ((TextBox)this.FindName("tbOpt" + i + "_1")).Text = "";
                 ((CheckBox)this.FindName("tbOpt" + i + "_2")).IsEnabled = true;
@@ -240,6 +241,7 @@ namespace Poe2TradeSearch
             btnSearch.Content = (is_kor ? "" : "글로벌 ") + "거래소에서 " + (isExchange ? "대량 " : "") + "찾기";
         }
 
+        private readonly List<FinalStat> mFinalStats = new List<FinalStat>(); // 화면에 표시 중인 장비의 최종 수치
         private WeaponDps mWeaponDps = null; // 화면에 표시 중인 무기의 DPS
 
         private void ShowWeaponDps(WeaponDps dps)
@@ -457,6 +459,8 @@ namespace Poe2TradeSearch
             string id = (cbOpt.SelectedItem as FilterEntrie)?.ID ?? "";
             if (minText == "" || id.StartsWith("pseudo.")) return "";
             if (!id.StartsWith("equip.")) return minText;
+            FinalStat stat = mFinalStats.Find(f => "equip." + f.Id == id);
+            if (stat != null) return stat.GetExactMax(StrToDouble(minText)).ToString();
             return mWeaponDps.GetExactMax(id.Substring("equip.".Length), StrToDouble(minText)).ToString();
         }
 
@@ -581,6 +585,10 @@ namespace Poe2TradeSearch
                 cbOpt.SelectedIndex = 0;
                 ((CheckBox)this.FindName(name + "_2")).IsChecked = !filter.disabled;
                 ShowOptionBar(row.Index, row.BarKind);
+                FinalStat stat = mFinalStats.Find(f => "equip." + f.Id == row.StatId);
+                if (stat != null)
+                    ((TextBox)this.FindName(name)).ToolTip = ((TextBox)this.FindName(name + "_0")).ToolTip = "베이스와 옵션을 모두 반영한 최종 수치로 찾습니다\n게임 표시 " + stat.Shown
+                        + (stat.IsConverted ? ", 퀄리티 20% 환산 " + Math.Round(stat.Value) + " (거래소 기준)" : "");
                 return;
             }
 
@@ -1100,6 +1108,21 @@ namespace Poe2TradeSearch
                         }
                     }
 
+                    // 방어도·치명타 확률 등의 최종 수치 행
+                    mFinalStats.Clear();
+                    if (!is_unIdentify && !is_detail && !is_fragment && (cate_ids[0] == "weapon" || cate_ids[0] == "armour"))
+                    {
+                        mFinalStats.AddRange(FinalStat.Parse(itemTextNorm, item_quality, lItemOption[PS.Corrupted.Text[z]] == "_TRUE_" || lItemOption[twiceCorruptedKey] == "_TRUE_"));
+                        foreach (FinalStat stat in mFinalStats)
+                            parsedRows.Add(new ParsedRow
+                            {
+                                Option = new OptionRow { Kind = OptionKind.Final, FinalId = stat.Id },
+                                StatId = "equip." + stat.Id,
+                                StatLabel = "최종",
+                                Filter = new Itemfilter { id = "equip", text = stat.Label, min = stat.SearchMin, max = 99999, disabled = true }
+                            });
+                    }
+
                     // ── 3-2) 줄 순서를 정해 화면에 채운다: DPS → 고정 → 접두어 → 접미어 → 나머지 ──
                     void FillOptionRows()
                     {
@@ -1114,9 +1137,9 @@ namespace Poe2TradeSearch
                         if (!canRank) checkMode = AutoCheckMode.Listed;
                         if (checkMode == AutoCheckMode.Listed) ranked.Clear(); // 접두어·접미어 구분과 등급 수만 쓴다
                         autoPicks = ranked;
-                        // 지정 목록은 총 DPS 대신 피해 옵션을 체크하므로, 피해 옵션도 뺄 수 있게 총 DPS 없이 순서를 매긴다.
+                        // 지정 목록은 최종 수치 대신 옵션을 하나씩 체크하므로, 그 옵션도 뺄 수 있게 최종 수치 없이 순서를 매긴다.
                         trimPicks = canRank && checkMode == AutoCheckMode.Listed
-                            ? autoCheck.Rank(options.FindAll(o => o.Kind != OptionKind.TotalDps), checkClass, AutoCheckMode.Recommended) : autoPicks;
+                            ? autoCheck.Rank(options.FindAll(o => o.Kind != OptionKind.TotalDps && o.Kind != OptionKind.Final), checkClass, AutoCheckMode.Recommended) : autoPicks;
 
                         foreach (OptionRow option in AutoCheck.Arrange(options, ranked, 10))
                         {

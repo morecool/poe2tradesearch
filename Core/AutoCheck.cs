@@ -10,12 +10,13 @@ namespace Poe2TradeSearch
     internal enum AutoCheckMode { Recommended = 0, Rarity = 1, Listed = 2 }
 
     /// <summary>옵션 줄의 종류. 화면에 보이는 순서이기도 하다.</summary>
-    internal enum OptionKind { TotalDps, Dps, Implicit, Prefix, Suffix, Other, Property, Empty }
+    internal enum OptionKind { TotalDps, Final, Dps, Implicit, Prefix, Suffix, Other, Property, Empty }
 
     /// <summary>화면의 옵션 한 줄</summary>
     internal sealed class OptionRow
     {
         internal OptionKind Kind = OptionKind.Other;
+        internal string FinalId = "";   // Kind가 Final이면 FinalStat의 id
         internal string Text = "";      // 게임에서 복사한 문구 (숫자가 있어도 된다)
         internal string ModText = "";   // 한 옵션이 여러 줄이면 모두 합친 문구
         internal int Tier;              // 1이 최고, 0 = 모름
@@ -46,9 +47,18 @@ namespace Poe2TradeSearch
     /// </summary>
     internal sealed class AutoCheck
     {
-        // 총 DPS에 이미 들어 있는 무기 옵션. 총 DPS를 체크하면 따로 체크하지 않는다.
-        private static readonly string[] sDpsTexts = { "물리 피해 #% 증가", "물리 피해 #~# 추가", "화염 피해 #~# 추가", "냉기 피해 #~# 추가", "번개 피해 #~# 추가", "카오스 피해 #~# 추가", "공격 속도 #% 증가" };
-        private readonly HashSet<string> mDpsKeys;
+        // 최종 수치에 이미 들어 있는 옵션. 그 수치를 체크하면 따로 체크하지 않는다.
+        private static readonly Dictionary<string, string[]> sCovered = new Dictionary<string, string[]>()
+        {
+            { "dps", new[] { "물리 피해 #% 증가", "물리 피해 #~# 추가", "화염 피해 #~# 추가", "냉기 피해 #~# 추가", "번개 피해 #~# 추가", "카오스 피해 #~# 추가", "공격 속도 #% 증가" } },
+            { FinalStat.Armour, new[] { "방어도 #", "방어도 및 회피 #", "방어도 #% 증가", "방어도 및 회피 #% 증가", "방어도 및 에너지 보호막 #% 증가", "방어도, 회피, 에너지 보호막 #% 증가" } },
+            { FinalStat.Evasion, new[] { "회피 #", "방어도 및 회피 #", "회피 #% 증가", "방어도 및 회피 #% 증가", "회피 및 에너지 보호막 #% 증가", "방어도, 회피, 에너지 보호막 #% 증가" } },
+            { FinalStat.EnergyShield, new[] { "에너지 보호막 최대치 #", "에너지 보호막 #% 증가", "방어도 및 에너지 보호막 #% 증가", "회피 및 에너지 보호막 #% 증가", "방어도, 회피, 에너지 보호막 #% 증가" } },
+            { FinalStat.Block, new[] { "막기 확률 #% 증가" } },
+            { FinalStat.Critical, new[] { "치명타 확률 #% 증가", "치명타 확률 #%" } },
+            { FinalStat.Spirit, new[] { "정신력 #% 증가", "정신력 #" } }
+        };
+        private readonly Dictionary<string, HashSet<string>> mCovered = new Dictionary<string, HashSet<string>>();
 
         private sealed class Option
         {
@@ -77,7 +87,8 @@ namespace Poe2TradeSearch
             string[] texts = data.Texts.Select(t => t[language]).ToArray();
             string[] keys = texts.Select(KeyOf).ToArray();
 
-            mDpsKeys = new HashSet<string>(keys.Where((k, i) => sDpsTexts.Contains(data.Texts[i][0])));
+            foreach (KeyValuePair<string, string[]> covered in sCovered)
+                mCovered[covered.Key] = new HashSet<string>(keys.Where((k, i) => covered.Value.Contains(data.Texts[i][0])));
 
             Dictionary<string, Group> groups = new Dictionary<string, Group>();
             foreach (AutoCheckData.GroupData g in data.Groups)
@@ -140,6 +151,7 @@ namespace Poe2TradeSearch
 
             // 공격 무기의 가격은 피해 옵션 하나하나보다 총 DPS가 정한다.
             OptionRow dps = cls.Group.UseDps ? rows.FirstOrDefault(r => r.Kind == OptionKind.TotalDps) : null;
+            List<OptionRow> finals = rows.Where(r => r.Kind == OptionKind.Final).ToList();
 
             Dictionary<string, AutoCheckPick> byKey = new Dictionary<string, AutoCheckPick>();
             foreach (OptionRow row in mods)
@@ -156,14 +168,23 @@ namespace Poe2TradeSearch
 
                 int stage;
                 if (!cls.Group.Stages.TryGetValue(key, out stage)) stage = row.IsResistance ? 2 : 0;
-                if (dps != null && mDpsKeys.Contains(key)) continue;
+                if (dps != null && mCovered["dps"].Contains(key)) continue;
+                OptionRow final = finals.Find(f => mCovered[f.FinalId].Contains(key));
+                if (final != null && !IsOptional(final)) continue;
 
+                OptionRow picked = row;
                 int score = stage;
                 if (row.TierCount >= 3)
                     score += row.Tier * 3 <= row.TierCount ? 1 : row.Tier * 3 > row.TierCount * 2 ? -1 : 0;
                 double chance = options.Count == 0 ? 1 : options.Max(o => o.Chances[row.Tier > 0 && row.Tier <= o.Chances.Length ? row.Tier - 1 : o.Chances.Length - 1]);
                 double ratio = row.TierCount >= 3 ? (double)row.Tier / row.TierCount : 0.5;
 
+                if (final != null)
+                {
+                    // 치명타 확률·막기 확률은 옵션이 붙었을 때만 그 옵션 대신 최종 수치로 찾는다.
+                    key = "#" + final.FinalId;
+                    picked = final;
+                }
                 foreach (string group in row.IsResistance ? new[] { "#elemental", "#chaos" } : new[] { key })
                 {
                     if (group == "#elemental" && row.ElementalCount == 0 || group == "#chaos" && row.ChaosCount == 0) continue;
@@ -174,7 +195,7 @@ namespace Poe2TradeSearch
                             IsUnwanted = stage == 0 && cls.Group.Skip.Contains(key), Stage = stage, Score = score, TierRatio = ratio, Chance = chance };
                         picks.Add(pick);
                     }
-                    pick.Rows.Add(row);
+                    if (!pick.Rows.Contains(picked)) pick.Rows.Add(picked);
                     pick.Score = Math.Max(pick.Score, score);
                     pick.TierRatio = Math.Min(pick.TierRatio, ratio);
                     pick.Chance = Math.Min(pick.Chance, chance);
@@ -195,14 +216,19 @@ namespace Poe2TradeSearch
                 : picks.OrderBy(p => p.IsUnwanted).ThenBy(p => p.Stage == 0).ThenByDescending(p => p.Score).ThenByDescending(p => p.Stage).ThenBy(p => p.TierRatio).ThenBy(p => p.Chance);
             List<AutoCheckPick> result = sorted.ToList();
 
-            if (dps != null)
+            List<OptionRow> first = finals.FindAll(f => !IsOptional(f));
+            if (dps != null) first.Insert(0, dps);
+            for (int i = 0; i < first.Count; i++)
             {
                 AutoCheckPick pick = new AutoCheckPick { Kind = OptionKind.Prefix, Stage = 3, Score = 3 };
-                pick.Rows.Add(dps);
-                result.Insert(0, pick);
+                pick.Rows.Add(first[i]);
+                result.Insert(i, pick);
             }
             return result;
         }
+
+        // 베이스에 늘 있는 수치라 옵션이 붙지 않았으면 조건으로 쓸 만하지 않은 것
+        private static bool IsOptional(OptionRow final) { return final.FinalId == FinalStat.Critical || final.FinalId == FinalStat.Block; }
 
         /// <summary>
         /// 화면에 보일 순서. 종류별로 묶고, 묶음 안에서는 먼저 체크되는 줄을 위에 둔다(ranked가 비면 복사한 순서).
@@ -225,7 +251,7 @@ namespace Poe2TradeSearch
                 int at = -1;
                 foreach (OptionKind kind in removable)
                     if (at < 0) at = result.FindLastIndex(r => r.Kind == kind);
-                if (at < 0 && ranked.Count > 0) at = result.FindLastIndex(r => r.Kind != OptionKind.TotalDps && !rank.ContainsKey(r));
+                if (at < 0 && ranked.Count > 0) at = result.FindLastIndex(r => r.Kind != OptionKind.TotalDps && r.Kind != OptionKind.Final && !rank.ContainsKey(r));
                 result.RemoveAt(at < 0 ? result.Count - 1 : at);
             }
             return result;

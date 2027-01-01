@@ -91,7 +91,10 @@ namespace Poe2TradeSearch
             if (filters.Misc != null)
                 score += 5 + Count(filters.Misc.Filters.Ilvl, filters.Misc.Filters.Gem_level, filters.Misc.Filters.Corrupted, filters.Misc.Filters.Identified);
             if (filters.Equipment != null)
-                score += 5 + Count(filters.Equipment.Filters.RuneSockets, filters.Equipment.Filters.Pdps, filters.Equipment.Filters.Edps, filters.Equipment.Filters.Dps);
+            {
+                q_Equipment_filters_filters equip = filters.Equipment.Filters;
+                score += 5 + Count(equip.RuneSockets, equip.Pdps, equip.Edps, equip.Dps, equip.Armour, equip.Evasion, equip.EnergyShield, equip.Block, equip.Critical, equip.Spirit);
+            }
             if (filters.Map != null)
             {
                 q_Map_filters_filters map = filters.Map.Filters;
@@ -172,8 +175,20 @@ namespace Poe2TradeSearch
         internal q_Min_And_Max Edps = null;
         [DataMember(Name = "dps", EmitDefaultValue = false)]
         internal q_Min_And_Max Dps = null;
+        [DataMember(Name = "ar", EmitDefaultValue = false)]
+        internal q_Min_And_Max Armour = null;
+        [DataMember(Name = "ev", EmitDefaultValue = false)]
+        internal q_Min_And_Max Evasion = null;
+        [DataMember(Name = "es", EmitDefaultValue = false)]
+        internal q_Min_And_Max EnergyShield = null;
+        [DataMember(Name = "block", EmitDefaultValue = false)]
+        internal q_Min_And_Max Block = null;
+        [DataMember(Name = "crit", EmitDefaultValue = false)]
+        internal q_Min_And_Max Critical = null;
+        [DataMember(Name = "spirit", EmitDefaultValue = false)]
+        internal q_Min_And_Max Spirit = null;
 
-        // id = pdps / edps / dps
+        // id = pdps / edps / dps 또는 FinalStat의 id
         internal void Set(string id, q_Min_And_Max value)
         {
             switch (id)
@@ -181,6 +196,12 @@ namespace Poe2TradeSearch
                 case "pdps": Pdps = value; break;
                 case "edps": Edps = value; break;
                 case "dps": Dps = value; break;
+                case FinalStat.Armour: Armour = value; break;
+                case FinalStat.Evasion: Evasion = value; break;
+                case FinalStat.EnergyShield: EnergyShield = value; break;
+                case FinalStat.Block: Block = value; break;
+                case FinalStat.Critical: Critical = value; break;
+                case FinalStat.Spirit: Spirit = value; break;
             }
         }
     }
