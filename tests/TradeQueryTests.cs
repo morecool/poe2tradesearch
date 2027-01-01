@@ -1,3 +1,4 @@
+using System.Linq;
 using Xunit;
 
 namespace Poe2TradeSearch.Tests
@@ -55,6 +56,61 @@ namespace Poe2TradeSearch.Tests
         public void 희귀_장비만_희귀도를_모두로_둔다(string rarity, string root, bool isUnidentified, bool expected)
         {
             Assert.Equal(expected, TradeQuery.IsAnyRarityByDefault(rarity, root, isUnidentified));
+        }
+
+        // 2027-01-01에 거래소가 실제로 매긴 점수와 같은지
+        [Fact]
+        public void 점수를_거래소와_똑같이_계산한다()
+        {
+            q_Min_And_Max one = new q_Min_And_Max { Min = 1, Max = TradeQuery.NoValue };
+            JsonData Query(string category, int and, params int[] counts)
+            {
+                JsonData data = new JsonData { Query = Item("", "", category, false, true) };
+                data.Query.Filters.Trade = null;
+                q_Stats Group(string type, int n) => new q_Stats { Type = type, Filters = Enumerable.Range(0, n).Select(x => new q_Stats_filters { Id = "a" }).ToArray() };
+                data.Query.Stats = new[] { Group("and", and) }.Concat(counts.Select(n => Group("count", n))).ToArray();
+                return data;
+            }
+
+            Assert.Equal(35, TradeQuery.EstimateScore(Query("weapon.twosword", 0)));
+
+            JsonData date = Query("weapon.twosword", 0);
+            date.Query.Filters.Trade = new q_Trade_filters();
+            Assert.Equal(45, TradeQuery.EstimateScore(date));
+            date.Query.Filters.Trade.Filters.Price = one;
+            Assert.Equal(45, TradeQuery.EstimateScore(date));
+
+            JsonData misc = Query("weapon.twosword", 0);
+            misc.Query.Filters.Misc = new q_Misc_filters();
+            misc.Query.Filters.Misc.Filters.Corrupted = misc.Query.Filters.Misc.Filters.Identified = new q_Option();
+            misc.Query.Filters.Misc.Filters.Ilvl = one;
+            Assert.Equal(55, TradeQuery.EstimateScore(misc));
+
+            JsonData equipment = Query("weapon.twosword", 0);
+            equipment.Query.Filters.Type.Filters.Quality = one;
+            equipment.Query.Filters.Equipment = new q_Equipment_filters();
+            equipment.Query.Filters.Equipment.Filters.RuneSockets = equipment.Query.Filters.Equipment.Filters.Pdps = equipment.Query.Filters.Equipment.Filters.Dps = one;
+            Assert.Equal(60, TradeQuery.EstimateScore(equipment));
+
+            JsonData map = Query("map.waystone", 0);
+            map.Query.Filters.Map = new q_Map_filters();
+            map.Query.Filters.Map.Filters.Tier = map.Query.Filters.Map.Filters.Iir = one;
+            Assert.Equal(50, TradeQuery.EstimateScore(map));
+
+            // 사진의 검: 옵션 4개 75점, 겹치는 옵션 2개를 묶어 보내던 예전 방식(희귀도 포함)은 110점으로 거절
+            JsonData sword = Query("weapon.twosword", 4);
+            sword.Query.Filters.Trade = new q_Trade_filters();
+            sword.Query.Filters.Misc = new q_Misc_filters();
+            sword.Query.Filters.Misc.Filters.Corrupted = new q_Option();
+            Assert.Equal(75, TradeQuery.EstimateScore(sword));
+            sword.Query.Stats = Query("weapon.twosword", 2, 2, 2).Query.Stats;
+            sword.Query.Filters.Type.Filters.Rarity = new q_Option();
+            Assert.Equal(110, TradeQuery.EstimateScore(sword));
+
+            // 체크를 끈 옵션은 0점
+            sword.Query.Stats = Query("weapon.twosword", 4).Query.Stats;
+            sword.Query.Stats[0].Filters[0].Disabled = true;
+            Assert.Equal(75, TradeQuery.EstimateScore(sword));
         }
 
         // 값이 없는 조건도 거래소 한도(100점)에 들어가므로 보내면 안 된다.

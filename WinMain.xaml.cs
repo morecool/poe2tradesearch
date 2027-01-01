@@ -49,7 +49,7 @@ namespace Poe2TradeSearch
             mAutoSearchTimer = new DispatcherTimer();
             mAutoSearchTimer.Interval = TimeSpan.FromSeconds(1);
             mAutoSearchTimer.Tick += new EventHandler(AutoSearchTimer_Tick);
-            tkPriceInfo.Tag = tkPriceInfo.Text = "시세를 검색하려면 클릭해주세요";
+            tkPriceInfo.Tag = tkPriceInfo.Text = "다시 검색을 누르면 시세를 찾습니다";
             AttachExactRowHandlers();
 
             // 시세 창에 마우스가 올라가 있으면 자동 숨김 보류.
@@ -84,9 +84,8 @@ namespace Poe2TradeSearch
             // 저장된 UI 배율(글자 크기) 적용
             ApplyUiScale();
 
-            // 저장된 배경색 적용
-            ApplyBackgroundColor();
-            ApplyTextColor();
+            // 저장된 배경색·글자색 적용
+            ApplyTheme();
 
             string outString = "";
 
@@ -110,23 +109,6 @@ namespace Poe2TradeSearch
                 if (popup != null)
                     popup.Placement = PlacementMode.Top;
             }
-
-            Grid input = cbName.Template.FindName("templateRoot", cbName) as Grid;
-            if (input != null)
-            {
-                ToggleButton toggleButton = input.FindName("toggleButton") as ToggleButton;
-                if (toggleButton != null)
-                {
-                    Border border = toggleButton.Template.FindName("templateRoot", toggleButton) as Border;
-                    if (border != null)
-                    {
-                        border.BorderThickness = new Thickness(0, 0, 0, 1);
-                        border.Background = System.Windows.Media.Brushes.Transparent;
-                    }
-                }
-            }
-
-            cbName.FontSize = cbOrbs.FontSize + 2;
 
             foreach (ParserDictionary item in mParserData.Currency.Entries)
             {
@@ -247,8 +229,6 @@ namespace Poe2TradeSearch
                 Native.GWL_EXSTYLE,
                 Native.GetWindowLong(helper.Handle, Native.GWL_EXSTYLE) | Native.WS_EX_NOACTIVATE
             );
-            btnClose.Background = btnSearch.Background;
-            btnClose.Foreground = btnSearch.Foreground;
         }
 
         private void TbOpt0_0_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -262,8 +242,6 @@ namespace Poe2TradeSearch
                     Native.GetWindowLong(helper.Handle, Native.GWL_EXSTYLE) & ~Native.WS_EX_NOACTIVATE
                 );
                 Native.SetForegroundWindow(helper.Handle);
-                btnClose.Background = System.Windows.SystemColors.HighlightBrush;
-                btnClose.Foreground = System.Windows.SystemColors.HighlightTextBrush;
             }
         }
 
@@ -490,14 +468,6 @@ namespace Poe2TradeSearch
             TkPrice_MouseLeftButtonDown(null, null);
         }
 
-        private void TkPrice_Mouse_EnterOrLeave(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            // MouseLeave 시 기본색 = 사용자 글자색(AppTextBoxText)
-            tkPriceInfo.Foreground = tkPriceCount.Foreground =
-                e.RoutedEvent.Name == "MouseEnter" ? System.Windows.SystemColors.HighlightBrush
-                : GetPriceInfoBrush();
-        }
-
         private void TkPrice_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             string[] exchange = null;
@@ -509,7 +479,7 @@ namespace Poe2TradeSearch
 
                 if (mItemBaseName == null)
                 {
-                    tkPriceInfo.Text = "아이템을 먼저 복사해주세요.";
+                    SetPriceStatus("아이템을 먼저 복사해주세요.");
                     return;
                 }
 
@@ -521,7 +491,7 @@ namespace Poe2TradeSearch
                 {
                     liPrice.Items.Clear();
                     tkPriceCount.Text = "";
-                    tkPriceInfo.Text = "선택한 교환 아이템 코드가 잘못되었습니다.";
+                    SetPriceStatus("선택한 교환 아이템 코드가 잘못되었습니다.");
                     cbPriceListTotal.Text = "0/0 검색";
                     return;
                 }
@@ -535,7 +505,7 @@ namespace Poe2TradeSearch
 
         private void tkPriceInfo_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
-            tabControl1.SelectedIndex = tabControl1.SelectedIndex == 0 ? 1 : 0;
+            ToggleDetail();
         }
 
         // 최저값 검색 토글: 설정에 저장. 파싱 시점(Ctrl+C)에 반영되므로 다음 복사부터 적용.
@@ -579,7 +549,7 @@ namespace Poe2TradeSearch
             liPrice.Items.Clear();
             tkPriceCount.Text = "";
             cbPriceListTotal.Text = "0/0 검색";
-            tkPriceInfo.Text = isExact ? "클릭하면 정확히 일치하는 시세를 검색합니다" : (string)tkPriceInfo.Tag;
+            SetPriceStatus(isExact ? "다시 검색을 누르면 똑같은 수치만 찾습니다" : (string)tkPriceInfo.Tag);
             tkPrice_ReSet(null, null);
         }
 
@@ -602,46 +572,45 @@ namespace Poe2TradeSearch
             {
                 if (tkPriceCount != null)
                 {
-                    tkPriceInfo.Foreground = tkPriceCount.Foreground = System.Windows.Media.Brushes.DeepPink;
+                    SetPriceStale(true);
+                    RefreshScoreLater();
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine("가격 정보 색상 변경 실패: " + ex.Message); }
         }
 
+        private void btnDetail_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleDetail();
+        }
+
+        // 옵션 화면과 매물 목록 화면을 바꾼다.
+        private void ToggleDetail()
+        {
+            tabControl1.SelectedIndex = tabControl1.SelectedIndex == 0 ? 1 : 0;
+        }
+
+        // 안쪽 콤보박스의 선택 변경도 여기로 올라오므로, 탭 자체가 바뀐 경우만 처리한다.
         private void tabControl1_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (tabControl1.SelectedIndex == 1)
-            {
-                cbPriceListTotal.Visibility = Visibility.Visible;
-                if (tkPriceInfo != null && ((Grid)tkPriceInfo.Parent).Name == "gdTabItem1")
-                {
-                    gdTabItem1.Children.Remove(tkPriceInfo);
-                    gdTabItem1.Children.Remove(tkPriceCount);
-                    gdTabItem2.Children.Add(tkPriceInfo);
-                    gdTabItem2.Children.Add(tkPriceCount);
-                }
-                tbHelpText.Text = "매물별 실제 시세 표시";
-            }
-            else
-            {
-                cbPriceListTotal.Visibility = Visibility.Hidden;
-                if (tkPriceInfo != null && ((Grid)tkPriceInfo.Parent).Name == "gdTabItem2")
-                {
-                    gdTabItem2.Children.Remove(tkPriceInfo);
-                    gdTabItem2.Children.Remove(tkPriceCount);
-                    gdTabItem1.Children.Add(tkPriceInfo);
-                    gdTabItem1.Children.Add(tkPriceCount);
-                }
-                Random r = new Random();
-                if (r.Next(2) == 1)
-                {
-                    tbHelpText.Text = "저항 옆 체크시 합산 검색";
-                }
-                else
-                {
-                    tbHelpText.Text = "시세 좌클릭은 재검색";
-                }
-            }
+            if (!ReferenceEquals(e.OriginalSource, tabControl1) || btnDetail == null) return;
+            btnDetail.Content = tabControl1.SelectedIndex == 1 ? "옵션 보기" : "자세히";
+        }
+
+        private void btnRefresh_Click(object sender, RoutedEventArgs e)
+        {
+            TkPrice_MouseLeftButtonDown(null, null);
+        }
+
+        // 제목 줄을 직접 그리므로 창 이동도 직접 처리한다.
+        private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+        }
+
+        private void btnExit_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
         }
 
         // 사용자가 누를 때만 온다 (파싱 중 코드로 바꾸는 것은 Click이 아니다).
@@ -735,10 +704,8 @@ namespace Poe2TradeSearch
                 mConfigData.Options.GamePadButton = dlg.GamePadButton;
 
                 mConfigData.Options.BackgroundColor = dlg.BackgroundColor;
-                ApplyBackgroundColor();
-
                 mConfigData.Options.TextColor = dlg.TextColor;
-                ApplyTextColor();
+                ApplyTheme();
 
                 if (mConfigData.Shortcuts != null)
                 {
@@ -767,43 +734,11 @@ namespace Poe2TradeSearch
                 rootGrid.LayoutTransform = new System.Windows.Media.ScaleTransform(scale, scale);
         }
 
-        private void ApplyBackgroundColor()
+        // 설정의 배경색·글자색에 맞춰 모든 색을 정한다. XAML은 DynamicResource로 참조하므로 여기서만 바꾸면 전부 바뀐다.
+        private void ApplyTheme()
         {
-            try
-            {
-                string hex = mConfigData.Options.BackgroundColor;
-                if (string.IsNullOrEmpty(hex)) hex = "#F0F0F0";
-                var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
-                var brush = new System.Windows.Media.SolidColorBrush(color);
-                brush.Freeze();
-                // DynamicResource 한 곳만 갱신하면 XAML에서 {DynamicResource AppBackground} 참조한 모든 요소가
-                // 자동 반영된다(순회 불필요, 누락 없음). 동적/미생성 요소도 나중에 바인딩으로 따라옴.
-                System.Windows.Application.Current.Resources["AppBackground"] = brush;
-                // ListBox(시세 목록)는 템플릿상 DynamicResource 미참조 → 직접 지정.
-                if (liPrice != null) liPrice.Background = brush;
-            }
-            catch { }
-        }
-
-        private void ApplyTextColor()
-        {
-            try
-            {
-                // 글자색 1단계: 사용자 색은 TextBox 전용 브러시(AppTextBoxText)에만 적용.
-                // 그 외 요소(AppText: TextBlock/CheckBox/Label/시세 목록)와 버튼은 검정 고정.
-                // 이후 단계에서 요소별로 하나씩 확대 예정.
-                string hex = mConfigData.Options.TextColor;
-                if (string.IsNullOrEmpty(hex)) hex = "#000000";
-                var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
-                var brush = new System.Windows.Media.SolidColorBrush(color);
-                brush.Freeze();
-                System.Windows.Application.Current.Resources["AppTextBoxText"] = brush;
-
-                System.Windows.Application.Current.Resources["AppText"] = System.Windows.Media.Brushes.Black;
-                // 시세 목록(ListBox) 문자열 아이템은 ListBox.Foreground를 따름 → 사용자 색 직접 지정.
-                if (liPrice != null) liPrice.Foreground = brush;
-            }
-            catch { }
+            foreach (KeyValuePair<string, string> color in Theme.Build(mConfigData.Options.BackgroundColor, mConfigData.Options.TextColor))
+                System.Windows.Application.Current.Resources[color.Key] = ToBrush(color.Value);
         }
 
         private static System.Collections.Generic.IEnumerable<T> FindVisualChildren<T>(System.Windows.DependencyObject parent) where T : System.Windows.DependencyObject
@@ -906,7 +841,7 @@ namespace Poe2TradeSearch
                 this.Visibility = Visibility.Hidden;
                 // 자동 시세 검색으로 바뀐 텍스트 닫을때 초기화
                 tkPriceCount.Text = "";
-                tkPriceInfo.Text = (string)tkPriceInfo.Tag;
+                SetPriceStatus((string)tkPriceInfo.Tag);
                 return;
             }
 
@@ -927,7 +862,7 @@ namespace Poe2TradeSearch
             this.Visibility = Visibility.Hidden;
             // 자동 시세 검색으로 바뀐 텍스트 닫을때 초기화
             tkPriceCount.Text = "";
-            tkPriceInfo.Text = (string)tkPriceInfo.Tag;
+            SetPriceStatus((string)tkPriceInfo.Tag);
         }
 
         private void Window_Closed(object sender, EventArgs e)
@@ -1015,7 +950,8 @@ namespace Poe2TradeSearch
             {
                 leagueName = RS.DefaultLeague;
             }
-            this.Title = "POE2 거래소 검색 - " + LeagueName.ToKorean(leagueName);
+            tbLeague.Text = LeagueName.ToKorean(leagueName);
+            this.Title = "POE2 거래소 검색 - " + tbLeague.Text;
         }
 
         /// <summary>

@@ -50,8 +50,8 @@ namespace Poe2TradeSearch
             GamePadButton = string.IsNullOrEmpty(gamePadButton) ? "A" : gamePadButton;
             HideoutKeycode = hideoutKeycode;
             RemainingKeycode = remainingKeycode;
-            BackgroundColor = string.IsNullOrEmpty(backgroundColor) ? "#F0F0F0" : backgroundColor;
-            TextColor = string.IsNullOrEmpty(textColor) ? "#000000" : textColor;
+            BackgroundColor = Theme.IsDefaultBackground(backgroundColor) ? "" : backgroundColor;
+            TextColor = Theme.IsDefaultText(textColor) ? "" : textColor;
             CustomCommands = NormalizeCustomCommands(customCommands);
         }
 
@@ -136,57 +136,65 @@ namespace Poe2TradeSearch
             cbCustom3Key.SelectionChanged += KeyCombo_SelectionChanged;
             RefreshKeyCombos();
 
-            tbBgColor.Text = BackgroundColor;
             ApplyColorPreview(BackgroundColor);
-
-            tbTextColor.Text = TextColor;
             ApplyTextColorPreview(TextColor);
+        }
+
+        private void btnResetColor_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyColorPreview("");
+        }
+
+        private void btnResetTextColor_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyTextColorPreview("");
+        }
+
+        private static System.Windows.Media.Brush ThemeBrush(string hex, bool isDefault, string background, string text, string key)
+        {
+            string color = isDefault ? Theme.Build(background, text)[key] : hex;
+            return new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
         }
 
         private void btnPickColor_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new System.Windows.Forms.ColorDialog();
-            dlg.Color = HexToDrawingColor(tbBgColor.Text);
+            dlg.Color = HexToDrawingColor(BackgroundColor);
             dlg.FullOpen = true;
             if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
             {
                 string hex = $"#{dlg.Color.R:X2}{dlg.Color.G:X2}{dlg.Color.B:X2}";
-                tbBgColor.Text = hex;
                 ApplyColorPreview(hex);
             }
         }
 
+        // 빈 문자열 = 앱의 기본 색
         private void ApplyColorPreview(string hex)
         {
-            try
-            {
-                var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
-                bdColorPreview.Background = new System.Windows.Media.SolidColorBrush(color);
-            }
-            catch { bdColorPreview.Background = System.Windows.Media.Brushes.White; }
+            bool isDefault = Theme.IsDefaultBackground(hex);
+            BackgroundColor = isDefault ? "" : hex;
+            tbBgColor.Text = isDefault ? "기본" : hex;
+            bdColorPreview.Background = ThemeBrush(hex, isDefault, "", "", "AppBackground");
         }
 
         private void btnPickTextColor_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new System.Windows.Forms.ColorDialog();
-            dlg.Color = HexToDrawingColor(tbTextColor.Text);
+            dlg.Color = HexToDrawingColor(TextColor);
             dlg.FullOpen = true;
             if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
             {
                 string hex = $"#{dlg.Color.R:X2}{dlg.Color.G:X2}{dlg.Color.B:X2}";
-                tbTextColor.Text = hex;
                 ApplyTextColorPreview(hex);
             }
         }
 
         private void ApplyTextColorPreview(string hex)
         {
-            try
-            {
-                var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
-                bdTextColorPreview.Background = new System.Windows.Media.SolidColorBrush(color);
-            }
-            catch { bdTextColorPreview.Background = System.Windows.Media.Brushes.Black; }
+            bool isDefault = Theme.IsDefaultText(hex);
+            TextColor = isDefault ? "" : hex;
+            tbTextColor.Text = isDefault ? "기본" : hex;
+            bdTextColorPreview.Background = ThemeBrush(hex, isDefault, BackgroundColor, "", "AppTextBoxText");
         }
 
         private System.Drawing.Color HexToDrawingColor(string hex)
@@ -379,9 +387,6 @@ namespace Poe2TradeSearch
                 new WinMain.CustomCommand { Keycode = (int?)((cbCustom2Key.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag) ?? 0, Command = (tbCustom2Cmd.Text ?? "").Trim() },
                 new WinMain.CustomCommand { Keycode = (int?)((cbCustom3Key.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag) ?? 0, Command = (tbCustom3Cmd.Text ?? "").Trim() }
             };
-
-            BackgroundColor = tbBgColor.Text;
-            TextColor = tbTextColor.Text;
 
             DialogResult = true;
         }

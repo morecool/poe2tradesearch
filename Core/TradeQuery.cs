@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.Serialization;
 
 namespace Poe2TradeSearch
@@ -64,6 +65,43 @@ namespace Poe2TradeSearch
         {
             return rarityId == "rare" && !isUnidentified
                 && (rootCategory == "weapon" || rootCategory == "armour" || rootCategory == "accessory" || rootCategory == "jewel");
+        }
+
+        internal const int ScoreLimit = 100; // 로그인하지 않은 요청의 한도
+
+        /// <summary>
+        /// 거래소가 매기는 점수의 예상치. 2027-01-01 실측: 기본 15, 조건 종류마다 5, 조건마다 5, 옵션 묶음(and/count)마다 10.
+        /// 꺼진(disabled) 조건과 매물 가격 조건은 0점이다.
+        /// </summary>
+        internal static int EstimateScore(JsonData data)
+        {
+            q_Query query = data.Query;
+            int score = 15;
+            if (query.Name != null) score += 5;
+            if (query.Type != null) score += 5;
+            if (query.Term != null) score += 5;
+
+            foreach (q_Stats group in query.Stats ?? new q_Stats[0])
+                score += 10 + 5 * Array.FindAll(group.Filters ?? new q_Stats_filters[0], f => !f.Disabled).Length;
+
+            q_Filters filters = query.Filters;
+            score += 5 + Count(filters.Type.Filters.Category, filters.Type.Filters.Rarity, filters.Type.Filters.Quality);
+            if (filters.Trade != null && !filters.Trade.Disabled) score += 10;
+            if (filters.Misc != null)
+                score += 5 + Count(filters.Misc.Filters.Ilvl, filters.Misc.Filters.Gem_level, filters.Misc.Filters.Corrupted, filters.Misc.Filters.Identified);
+            if (filters.Equipment != null)
+                score += 5 + Count(filters.Equipment.Filters.RuneSockets, filters.Equipment.Filters.Pdps, filters.Equipment.Filters.Edps, filters.Equipment.Filters.Dps);
+            if (filters.Map != null)
+            {
+                q_Map_filters_filters map = filters.Map.Filters;
+                score += 5 + Count(map.Tier, map.Revives, map.Iir, map.Packsize, map.Bonus, map.MagicMonsters, map.RareMonsters);
+            }
+            return score;
+        }
+
+        private static int Count(params object[] conditions)
+        {
+            return 5 * Array.FindAll(conditions, c => c != null).Length;
         }
 
         internal static string ToJson(JsonData data)

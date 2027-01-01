@@ -1,0 +1,127 @@
+﻿# 빌드한 앱의 창을 화면에 띄우지 않고 그려 PNG로 저장한다. CI에서 화면이 깨지지 않았는지 볼 때 쓴다.
+# 거래소에는 접속하지 않는다. 사용법 (Windows PowerShell 5.1): tools\ui-shot.ps1 -App bin\Release -Out shots
+param([string]$App = "bin\Release", [string]$Out = "shots")
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+$root = Split-Path $PSScriptRoot
+$work = Join-Path ([IO.Path]::GetTempPath()) ("ui-shot-" + [Guid]::NewGuid())
+New-Item -ItemType Directory -Force "$work\data", $Out | Out-Null
+$Out = (Resolve-Path $Out).Path
+Copy-Item "$App\Poe2TradeSearch.exe*" $work
+Copy-Item "$root\_POE_Data\Parser.txt", "$root\_POE_Data\FiltersKO.txt", "$root\_POE_Data\FiltersEN.txt" "$work\data"
+$utf8 = New-Object Text.UTF8Encoding($false)
+$items = '{"upddate":"test","result":[{"id":"weapon","label":"weapon","entries":[{"type":"지휘관 검"}]},{"id":"accessory","label":"accessory","entries":[{"type":"루비 반지"}]},{"id":"currency","label":"currency","entries":[{"type":"신성한 오브"}]}]}'
+foreach ($name in "ItemsKO", "ItemsEN", "StaticKO", "StaticEN") { [IO.File]::WriteAllText("$work\data\$name.txt", $items, $utf8) }
+
+$flags = [Reflection.BindingFlags]"Instance,Static,Public,NonPublic"
+$assembly = [Reflection.Assembly]::LoadFrom("$work\Poe2TradeSearch.exe")
+$application = [Activator]::CreateInstance($assembly.GetType("Poe2TradeSearch.App"))
+$application.InitializeComponent()
+$type = $assembly.GetType("Poe2TradeSearch.WinMain")
+$win = [Activator]::CreateInstance($type)
+
+function Call($name, [object[]]$arguments = @()) { return , $type.GetMethod($name, $flags).Invoke($win, $arguments) }
+function Save($name, $window = $win, $width = 500) {
+    $element = $window.Content
+    $window.Dispatcher.Invoke([Action] { }, [Windows.Threading.DispatcherPriority]::ApplicationIdle)
+    $element.Measure((New-Object Windows.Size($width, [double]::PositiveInfinity)))
+    $element.Arrange((New-Object Windows.Rect($element.DesiredSize)))
+    $element.UpdateLayout()
+    $window.Dispatcher.Invoke([Action] { }, [Windows.Threading.DispatcherPriority]::ApplicationIdle)
+    $scale = 1.5
+    $bitmap = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]($element.DesiredSize.Width * $scale), [int]($element.DesiredSize.Height * $scale), (96 * $scale), (96 * $scale), [Windows.Media.PixelFormats]::Pbgra32)
+    $bitmap.Render($element)
+    $encoder = New-Object Windows.Media.Imaging.PngBitmapEncoder
+    $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
+    $stream = [IO.File]::Create("$Out\$name.png")
+    $encoder.Save($stream); $stream.Close()
+    Write-Host ("{0}: {1} x {2}" -f $name, $element.DesiredSize.Width, $element.DesiredSize.Height)
+}
+function Price([object[]]$rows, $total, $summary) {
+    $tag = $type.GetNestedType("PriceTag", $flags)
+    $list = [Activator]::CreateInstance([Collections.Generic.List``1].MakeGenericType($tag))
+    foreach ($row in $rows) {
+        $item = [Activator]::CreateInstance($tag, $true)
+        $tag.GetField("Amount", $flags).SetValue($item, $row[0]); $tag.GetField("Currency", $flags).SetValue($item, $row[1])
+        $list.Add($item)
+    }
+    Call "ShowPrice" @($list, $total, $summary) | Out-Null
+}
+
+if (-not (Call "Setting")) { throw "설정을 읽지 못했습니다" }
+Call "ApplyTheme" | Out-Null
+$message = New-Object object[] 1
+if (-not (Call "LoadData" $message)) { throw "데이터를 읽지 못했습니다: $($message[0])" }
+Call "UpdateTitle" | Out-Null
+$orbs = $win.FindName("cbOrbs")
+"엑잘티드 오브", "신성한 오브", "카오스 오브" | ForEach-Object { $orbs.Items.Add($_) | Out-Null }
+$win.FindName("tbVersion").Text = "v0.0.0"
+$win.FindName("tbDataState").Text = "거래소 데이터 정상"
+
+$sword = @"
+아이템 종류: 양손검
+아이템 희귀도: 희귀
+승리자의 썰기
+지휘관 검
+--------
+물리 피해: 40-60
+치명타 명중 확률: 7.30%
+초당 공격 횟수: 1.45
+--------
+요구 사항: 레벨 55
+--------
+아이템 레벨: 55
+--------
+{ 고정 속성 부여 }
+무기 피해의 11% 집결
+--------
+{ 접두어 속성 부여 "가" (등급: 5) — 피해, 물리 }
+물리 피해 11~20 추가
+{ 접미어 속성 부여 "나" (등급: 2) }
+모든 근접 스킬 레벨 +3
+{ 접미어 속성 부여 "다" (등급: 3) }
+치명타 확률 46% 증가
+{ 접미어 속성 부여 "라" (등급: 2) }
+물리 공격 피해의 7.52%를 마나로 흡수
+"@
+$prices = @(@("2", "엑잘티드 오브"), @("5", "엑잘티드 오브"), @("8", "엑잘티드 오브"), @("1", "카오스 오브"), @("2", "카오스 오브"))
+
+Call "ItemTextParser" @($sword, $false) | Out-Null
+Call "SetSearchButtonText" @($true) | Out-Null
+Price $prices 55 "최저가 2 엑잘 ~ 5 카오스`n많은 가격 5 엑잘(3개)"
+Save "1-rare"
+
+Call "SetPriceStatus" @("조건이 너무 많습니다. 옵션을 줄이고 다시 검색하세요") | Out-Null
+$win.FindName("tkPriceCount").Text = ""
+Call "ShowTooManyConditions" @($true) | Out-Null
+Save "2-too-many"
+Call "ShowTooManyConditions" @($false) | Out-Null
+
+Price $prices 55 "최저가 2 엑잘 ~ 5 카오스`n많은 가격 5 엑잘(3개)"
+foreach ($row in "3시간 전   2 엑잘   [seller1]", "1일 전   5 엑잘   [seller2]", "2일 전   8 엑잘   [seller3]") { $win.FindName("liPrice").Items.Add($row) | Out-Null }
+$win.FindName("cbPriceListTotal").Text = "3/55 검색"
+Call "ToggleDetail" | Out-Null
+Save "3-detail"
+Call "ToggleDetail" | Out-Null
+
+Call "ItemTextParser" @("아이템 종류: 중첩 가능 화폐`n아이템 희귀도: 화폐`n신성한 오브`n--------`n중첩 개수: 3/10`n--------`n아이템에 있는 속성 부여의 수치를 무작위로 재부여합니다.", $false) | Out-Null
+$win.FindName("tkPriceCount").Text = ""
+Call "SetPriceStatus" @("1 신성 ≈ 210.5 엑잘 = 1 신성") | Out-Null
+Save "4-currency"
+
+$config = $type.GetField("mConfigData", $flags).GetValue($win)
+$options = $config.GetType().GetField("Options", $flags).GetValue($config)
+$options.GetType().GetField("BackgroundColor", $flags).SetValue($options, "#FFFFFF")
+Call "ApplyTheme" | Out-Null
+Call "ItemTextParser" @($sword, $false) | Out-Null
+Price $prices 55 ""
+Save "5-light"
+$options.GetType().GetField("BackgroundColor", $flags).SetValue($options, "")
+Call "ApplyTheme" | Out-Null
+
+$settings = $assembly.GetType("Poe2TradeSearch.WinSetting")
+$constructor = $settings.GetConstructors($flags)[0]
+$values = foreach ($p in $constructor.GetParameters()) { if ($p.ParameterType.IsValueType) { , [Activator]::CreateInstance($p.ParameterType) } else { , $null } }
+Save "6-settings" $constructor.Invoke([object[]]$values) 420
+Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue

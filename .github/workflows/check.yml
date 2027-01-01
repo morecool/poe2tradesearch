@@ -36,3 +36,15 @@ jobs:
           bin/Release/Poe2TradeSearch.exe.config
           bin/Release/data/
         if-no-files-found: error
+
+    # 창을 실제로 그려 본다. 여기서 실패하면 화면 파일이나 이름이 잘못된 것이다.
+    - name: Screenshots
+      timeout-minutes: 3
+      shell: powershell
+      run: tools\ui-shot.ps1 -App bin\Release -Out shots
+
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: screenshots
+        path: shots/

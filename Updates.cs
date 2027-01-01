@@ -307,7 +307,7 @@ namespace Poe2TradeSearch
                         mLatestUpdateUrl = url;
                         // 구버전인 경우 눈에 확 띄는 문구와 굵은 글씨로 변경
                         tbVersion.Text = "🔔 새 버전(v" + latest.ToString(3) + ") 업데이트 가능! [클릭하여 다운로드]";
-                        tbVersion.Foreground = System.Windows.Media.Brushes.OrangeRed;
+                        tbVersion.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AppDanger");
                         tbVersion.FontWeight = FontWeights.Bold;
                         tbVersion.ToolTip = "클릭하면 최신 버전 다운로드 페이지가 열립니다.\n(현재: v" + current.ToString(3) + " → 최신: v" + latest.ToString(3) + ")";
 

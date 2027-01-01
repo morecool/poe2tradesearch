@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -27,7 +28,7 @@ namespace Poe2TradeSearch
             tbQualityMax.Text = "";
             tkDetail.Text = "";
 
-            lbDPS.Content = "옵션";
+            lbDPS.Content = "";
             Synthesis.Content = "결합";
 
             cbRarity.Items.Clear();
@@ -52,7 +53,7 @@ namespace Poe2TradeSearch
             cbCorrupt.SelectedIndex = 0;
             cbCorrupt.BorderThickness = new Thickness(1);
             cbCorrupt.FontWeight = FontWeights.Normal;
-            cbCorrupt.Foreground = cbInfluence1.Foreground;
+            cbCorrupt.ClearValue(Control.ForegroundProperty);
 
             cbOrbs.SelectionChanged -= CbOrbs_SelectionChanged;
             int exIdx = cbOrbs.Items.IndexOf("엑잘티드 오브");
@@ -64,11 +65,11 @@ namespace Poe2TradeSearch
 
             ckLv.Content = mParserData.Level.Text[0];
             ckLv.FontWeight = FontWeights.Normal;
-            ckLv.Foreground = Synthesis.Foreground;
-            ckLv.BorderBrush = Synthesis.BorderBrush;
+            ckLv.ClearValue(Control.ForegroundProperty);
+            ckLv.ClearValue(Control.BorderBrushProperty);
             ckQuality.FontWeight = FontWeights.Normal;
-            ckQuality.Foreground = Synthesis.Foreground;
-            ckQuality.BorderBrush = Synthesis.BorderBrush;
+            ckQuality.ClearValue(Control.ForegroundProperty);
+            ckQuality.ClearValue(Control.BorderBrushProperty);
 
             tabControl1.SelectedIndex = 0;
             cbPriceListCount.SelectedIndex = (int)Math.Ceiling(mConfigData.Options.SearchPriceCount / 20) - 1;
@@ -82,7 +83,7 @@ namespace Poe2TradeSearch
                 ((ComboBox)this.FindName("cbOpt" + i)).SelectedValuePath = "Name";
 
                 ((TextBox)this.FindName("tbOpt" + i)).Text = "";
-                ((TextBox)this.FindName("tbOpt" + i)).Background = System.Windows.Application.Current.Resources["AppBackground"] as System.Windows.Media.Brush;
+                ((TextBox)this.FindName("tbOpt" + i)).ClearValue(Control.BackgroundProperty);
                 ((TextBox)this.FindName("tbOpt" + i + "_0")).Text = "";
                 ((TextBox)this.FindName("tbOpt" + i + "_1")).Text = "";
                 ((CheckBox)this.FindName("tbOpt" + i + "_2")).IsEnabled = true;
@@ -90,17 +91,129 @@ namespace Poe2TradeSearch
                 ((TextBlock)this.FindName("tbOpt" + i + "_T")).Text = ""; // 등급 컬럼 초기화
                 ((CheckBox)this.FindName("tbOpt" + i + "_3")).IsChecked = false;
                 ((CheckBox)this.FindName("tbOpt" + i + "_3")).Visibility = Visibility.Hidden;
-                SetFilterObjectColor(i, SystemColors.ActiveBorderBrush);
+                SetFilterObjectColor(i, null);
             }
         }
 
-        private void SetFilterObjectColor(int index, System.Windows.Media.SolidColorBrush colorBrush)
+        // resourceKey = 테마 색 이름 (App.xaml). null이면 기본 테두리로 되돌린다.
+        private void SetFilterObjectColor(int index, string resourceKey)
         {
-            ((Control)this.FindName("tbOpt" + index)).BorderBrush = colorBrush;
-            ((Control)this.FindName("tbOpt" + index + "_0")).BorderBrush = colorBrush;
-            ((Control)this.FindName("tbOpt" + index + "_1")).BorderBrush = colorBrush;
-            ((Control)this.FindName("tbOpt" + index + "_2")).BorderBrush = colorBrush;
-            ((Control)this.FindName("tbOpt" + index + "_3")).BorderBrush = colorBrush;
+            foreach (string suffix in new[] { "_0", "_1", "_2", "_3" })
+            {
+                Control control = (Control)this.FindName("tbOpt" + index + suffix);
+                if (resourceKey == null) control.ClearValue(Control.BorderBrushProperty);
+                else control.SetResourceReference(Control.BorderBrushProperty, resourceKey);
+            }
+        }
+
+        // 내용이 없는 옵션 줄은 접어서 창 높이를 줄인다.
+        private void UpdateOptionRows()
+        {
+            bool any = false;
+            for (int i = 0; i < 10; i++)
+            {
+                bool used = ((ComboBox)this.FindName("cbOpt" + i)).Items.Count > 0 || ((TextBox)this.FindName("tbOpt" + i)).Text != "";
+                ((UIElement)this.FindName("rowOpt" + i)).Visibility = used ? Visibility.Visible : Visibility.Collapsed;
+                any |= used;
+            }
+            rowOptHeader.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static System.Windows.Media.SolidColorBrush ToBrush(string hex)
+        {
+            var brush = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
+            brush.Freeze();
+            return brush;
+        }
+
+        // 위쪽 이름 띠. 이름이 없는 아이템(일반·화폐 등)은 베이스 한 줄만 보여 준다.
+        private void ShowItemName(string name, string type, string rarityId)
+        {
+            string[] colors = Theme.ItemBand(rarityId);
+            bdItem.Background = ToBrush(colors[0]);
+            tbItemName.Foreground = tbItemType.Foreground = ToBrush(colors[1]);
+            bdItem.BorderBrush = ToBrush(colors[2]);
+
+            bool isBoth = name != "" && type != "" && name != type;
+            tbItemName.Text = name != "" ? name : type;
+            tbItemType.Text = isBoth ? type : "";
+            tbItemType.Visibility = isBoth ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // ── 가격 칸 ──
+
+        /// <summary>검색 중, 오류, 안내처럼 가격이 아닌 문구를 보여 준다.</summary>
+        private void SetPriceStatus(string text)
+        {
+            tkPriceAmount.Visibility = Visibility.Collapsed;
+            tkPriceInfo.Text = text;
+            tkPriceInfo.FontSize = 15;
+            tkPriceNext.Text = "";
+            tkPriceSummary.Text = "";
+        }
+
+        /// <summary>최저가를 크게, 다음으로 싼 매물 4개를 한 줄로 보여 준다.</summary>
+        private void ShowPrice(List<PriceTag> prices, int total, string summary)
+        {
+            tkPriceAmount.Text = prices[0].Amount;
+            tkPriceAmount.Visibility = Visibility.Visible;
+            tkPriceInfo.Text = prices[0].Currency;
+            tkPriceInfo.FontSize = 20;
+            tkPriceNext.Text = string.Join("    ", prices.Skip(1).Take(4).Select(x => x.Amount + " " + ShortenCurrencyName(x.Currency)));
+            tkPriceCount.Text = "매물 " + total.ToString("N0") + (total >= 100000 ? "개 이상" : "개");
+            tkPriceSummary.Text = summary;
+        }
+
+        // 조건을 바꾼 뒤에는 떠 있는 시세가 이전 조건의 것이므로 흐리게 한다.
+        private void SetPriceStale(bool isStale)
+        {
+            pnPrice.Opacity = tkPriceNext.Opacity = tkPriceCount.Opacity = isStale ? 0.45 : 1;
+        }
+
+        private sealed class PriceTag
+        {
+            internal string Amount;
+            internal string Currency;
+        }
+
+        // ── 검색 조건 막대 ──
+
+        private bool mScorePending = false;
+
+        // 여러 칸이 한꺼번에 바뀌어도 한 번만 계산하도록 미뤄서 부른다.
+        private void RefreshScoreLater()
+        {
+            if (mScorePending) return;
+            mScorePending = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, (Action)delegate ()
+            {
+                mScorePending = false;
+                RefreshScore();
+            });
+        }
+
+        private void RefreshScore()
+        {
+            bool canSearch = mItemBaseName != null && mItemBaseName.Ids != null && bdExchange.Visibility != Visibility.Visible;
+            JsonData data = null;
+            try
+            {
+                bool hasUnknownStat;
+                if (canSearch) data = BuildQuery(GetItemOptions(), out hasUnknownStat);
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("점수 계산 실패: " + ex.Message); }
+
+            pnScore.Visibility = data == null ? Visibility.Collapsed : Visibility.Visible;
+            if (data == null) return;
+
+            int score = TradeQuery.EstimateScore(data);
+            bool isOver = score > TradeQuery.ScoreLimit || mTooManyConditions;
+            tkScore.Text = "검색 조건 " + score + " / " + TradeQuery.ScoreLimit + (isOver ? "  옵션을 줄이세요" : "");
+            tkScore.SetResourceReference(TextBlock.ForegroundProperty, isOver ? "AppDanger" : "AppSubText");
+            bdScore.SetResourceReference(Border.BackgroundProperty, isOver ? "AppDanger" : "AppAccent");
+            double used = Math.Min(score, TradeQuery.ScoreLimit);
+            colScoreUsed.Width = new GridLength(used, GridUnitType.Star);
+            colScoreLeft.Width = new GridLength(TradeQuery.ScoreLimit - used, GridUnitType.Star);
         }
 
         private void SetSearchButtonText(bool is_kor)
@@ -115,10 +228,10 @@ namespace Poe2TradeSearch
         {
             mWeaponDps = dps;
             int digits = dps.IsConvertedToQuality20 ? 1 : 2;
-            lbDPS.Content = "DPS: P." + Math.Round(dps.Physical, digits).ToString() +
-                            " + E." + Math.Round(dps.Elemental, digits).ToString() +
-                            " = T." + Math.Round(dps.Total, digits).ToString() +
-                            (dps.IsConvertedToQuality20 ? " (퀄 20 기준)" : "");
+            lbDPS.Content = "물리 " + Math.Round(dps.Physical, digits).ToString() +
+                            " + 원소 " + Math.Round(dps.Elemental, digits).ToString() +
+                            " = DPS " + Math.Round(dps.Total, digits).ToString() +
+                            (dps.IsConvertedToQuality20 ? " (퀄리티 20 기준)" : "");
         }
 
         /// <summary>
@@ -657,7 +770,7 @@ namespace Poe2TradeSearch
 
                                         if (crafted && selidx > -1)
                                         {
-                                            SetFilterObjectColor(k, System.Windows.Media.Brushes.Blue);
+                                            SetFilterObjectColor(k, "AppImplicit");
                                             cbOpt.SelectedIndex = selidx;
                                         }
                                         else
@@ -957,11 +1070,11 @@ namespace Poe2TradeSearch
 
                             if (isNonExplicit)
                             {
-                                SetFilterObjectColor(i, System.Windows.Media.Brushes.Blue);
+                                SetFilterObjectColor(i, "AppImplicit");
                                 ((ComboBox)this.FindName("cbOpt" + i)).SelectedValue = RS.lFilterType[ifilter.id];
                                 if (((ComboBox)this.FindName("cbOpt" + i)).SelectedIndex == -1)
                                 {
-                                    SetFilterObjectColor(i, System.Windows.Media.Brushes.DarkRed);
+                                    SetFilterObjectColor(i, "AppDanger");
                                     ((ComboBox)this.FindName("cbOpt" + i)).SelectedValue = RS.lFilterType["implicit"];
                                 }
 
@@ -1038,12 +1151,11 @@ namespace Poe2TradeSearch
                     // ── 5) 이름/희귀도/교환·기타 UI 세팅 ──
                     void ApplyItemInfoUi()
                     {
-                    cbName.Items.Clear();
-                    cbName.Items.Add((Regex.Replace(mItemBaseName.NameKR, @"\([a-zA-Z\,\s']+\)$", "") + " " + Regex.Replace(mItemBaseName.TypeKR, @"\([a-zA-Z\,\s']+\)$", "")).Trim());
+                    ShowItemName(Regex.Replace(mItemBaseName.NameKR, @"\([a-zA-Z\,\s']+\)$", "").Trim(),
+                        Regex.Replace(mItemBaseName.TypeKR, @"\([a-zA-Z\,\s']+\)$", "").Trim(), rarity_id);
                     // 거래소 종류를 아는 장비만 종류로 검색할 수 있다. 고유 아이템은 이름이 빠지면 의미가 없어 제외.
                     if (rarity_id == "unique" || !RS.lItemClass.TryGetValue(item_category.Replace(" ", ""), out mItemTypeOption))
                         mItemTypeOption = "";
-                    cbName.SelectedIndex = 0;
 
                     // 마법·희귀 장비는 종류로 검색하는 것이 기본이다. 일반·미확인 장비는 베이스가 가격을 정하므로 켜 둔다.
                     ckSameBase.IsEnabled = mItemTypeOption != "";
@@ -1063,10 +1175,12 @@ namespace Poe2TradeSearch
 
                     bool Is_exchangeCurrency = ((cate_ids[0] == "currency" || item_category == "지도 조각") && GetExchangeItem(z, item_type) != null) || is_supportgem;
                     // 보조 젬도 ninja 시세 대상 → exchange UI 표시/활성 (일반 젬은 제외)
-                    bdExchange.Visibility = (!is_gem || is_supportgem) && (is_detail || Is_exchangeCurrency) ? Visibility.Visible : Visibility.Hidden;
+                    bdExchange.Visibility = (!is_gem || is_supportgem) && (is_detail || Is_exchangeCurrency) ? Visibility.Visible : Visibility.Collapsed;
                     bdExchange.IsEnabled = Is_exchangeCurrency;
+                    // 화폐는 조건 칸이 없고, 시세를 자동으로 보여 주므로 다시 검색할 필요도 없다.
+                    pnConditions.Visibility = btnRefresh.Visibility = bdExchange.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
 
-                    if (bdExchange.Visibility == Visibility.Hidden)
+                    if (bdExchange.Visibility != Visibility.Visible)
                     {
                         tbLvMin.Text = Regex.Replace(lItemOption[is_gem ? PS.Level.Text[z] : PS.ItemLevel.Text[z]], "[^0-9]", "");
                         tbQualityMin.Text = item_quality;
@@ -1088,7 +1202,7 @@ namespace Poe2TradeSearch
                         {
                             cbCorrupt.BorderThickness = new Thickness(2);
                             cbCorrupt.FontWeight = FontWeights.Bold;
-                            cbCorrupt.Foreground = System.Windows.Media.Brushes.DarkRed;
+                            cbCorrupt.SetResourceReference(Control.ForegroundProperty, "AppDanger");
                         }
                         else
                         {
@@ -1117,8 +1231,8 @@ namespace Poe2TradeSearch
                             if (tbQualityMin.Text != "" && int.Parse(tbQualityMin.Text) > (cate_ids[0] == "accessory" ? 4 : 20))
                             {
                                 ckQuality.FontWeight = FontWeights.Bold;
-                                ckQuality.Foreground = System.Windows.Media.Brushes.DarkRed;
-                                ckQuality.BorderBrush = System.Windows.Media.Brushes.DarkRed;
+                                ckQuality.SetResourceReference(Control.ForegroundProperty, "AppDanger");
+                                ckQuality.SetResourceReference(Control.BorderBrushProperty, "AppDanger");
                             }
 
                             if (by_type)
@@ -1126,8 +1240,8 @@ namespace Poe2TradeSearch
                                 if (tbLvMin.Text != "" && int.Parse(tbLvMin.Text) > 82)
                                 {
                                     ckLv.FontWeight = FontWeights.Bold;
-                                    ckLv.Foreground = System.Windows.Media.Brushes.DarkRed;
-                                    ckLv.BorderBrush = System.Windows.Media.Brushes.DarkRed;
+                                    ckLv.SetResourceReference(Control.ForegroundProperty, "AppDanger");
+                                    ckLv.SetResourceReference(Control.BorderBrushProperty, "AppDanger");
                                 }
 
                                 cbCorrupt.SelectedIndex = mConfigData.Options.AutoSelectCorrupt == "no" ? 2 : (mConfigData.Options.AutoSelectCorrupt == "yes" ? 1 : 0);
@@ -1137,7 +1251,9 @@ namespace Poe2TradeSearch
                     }
                     ApplyItemInfoUi();
 
-                    bdDetail.Visibility = is_detail ? Visibility.Visible : Visibility.Hidden;
+                    bdDetail.Visibility = is_detail ? Visibility.Visible : Visibility.Collapsed;
+                    UpdateOptionRows();
+                    RefreshScoreLater();
 
                     // ── 6) 검색 실행 + 시세 창 표시 ──
                     void StartSearchAndShow()
@@ -1145,9 +1261,7 @@ namespace Poe2TradeSearch
                     if (isWinShow || this.Visibility == Visibility.Visible)
                     {
                         ShowTooManyConditions(false);
-                        // 시세 정보/건수 기본색 = 사용자 글자색(AppTextBoxText)
-                        tkPriceInfo.Foreground = tkPriceCount.Foreground =
-                            (System.Windows.Media.Brush)System.Windows.Application.Current.Resources["AppTextBoxText"];
+                        SetPriceStale(false);
 
                         // 이전 아이템의 검색을 취소한다. 여기서 취소해야 자동검색이 꺼져 있어도 이전 시세가 새 아이템에 표시되지 않는다.
                         mPriceCts?.Cancel();
@@ -1185,7 +1299,7 @@ namespace Poe2TradeSearch
                             liPrice.Items.Clear();
                             tkPriceCount.Text = "";
                             cbPriceListTotal.Text = "0/0 검색";
-                            //tkPriceInfo.Foreground = tkPriceCount.Foreground = System.Windows.SystemColors.HighlightBrush;
+                            SetPriceStatus((string)tkPriceInfo.Tag); // 이전 아이템의 시세를 지운다
                         }
 
                         SetSearchButtonText(RS.ServerLang == 0);
@@ -1272,8 +1386,14 @@ namespace Poe2TradeSearch
             return itemOption;
         }
 
-        private string CreateJson(ItemOption itemOptions, bool useSaleType)
+        /// <summary>
+        /// 화면의 조건으로 거래소 검색 요청을 만든다. 아이템이 없으면 null.
+        /// hasUnknownStat = 거래소 옵션 목록에서 찾지 못한 행이 있음 (그 행의 isNull도 켠다)
+        /// </summary>
+        private JsonData BuildQuery(ItemOption itemOptions, out bool hasUnknownStat)
         {
+            hasUnknownStat = false;
+
             string BeforeDayToString(int day)
             {
                 if (day < 1)
@@ -1287,153 +1407,157 @@ namespace Poe2TradeSearch
                 return "2weeks";
             }
 
-            try
+            JsonData jsonData = new JsonData();
+            jsonData.Query = new q_Query();
+            q_Query JQ = jsonData.Query;
+
+            jsonData.Sort.Price = "asc";
+
+            if (mItemBaseName == null || mItemBaseName.Ids == null) return null;
+            byte lang_type = mItemBaseName.LangType;
+            string Inherit = mItemBaseName.Ids.Length > 0 ? mItemBaseName.Ids[0] : "any";
+
+            JQ.Stats = new q_Stats[1] { new q_Stats { Type = "and", Filters = new q_Stats_filters[0] } };
+            JQ.Status.Option = "securable";
+
+            string rarityId = itemOptions.RarityAt > 0 ? mParserData.Rarity.Entries[itemOptions.RarityAt - 1].Id : null;
+            string categoryOption = Inherit == "jewel" ? Inherit : string.Join(".", mItemBaseName.Ids);
+            if (itemOptions.ByType) categoryOption = mItemTypeOption;
+            // 글로벌 서버는 영문 이름/타입으로 검색해야 함
+            bool isGlobal = RS.ServerLang == 1;
+            TradeQuery.SetItem(JQ, isGlobal ? mItemBaseName.NameEN : mItemBaseName.NameKR, isGlobal ? mItemBaseName.TypeEN : mItemBaseName.TypeKR,
+                categoryOption, rarityId == "unique", itemOptions.ByType);
+            TradeQuery.SetRarity(JQ, rarityId);
+
+            JQ.Filters.Trade.Disabled = mConfigData.Options.SearchBeforeDay == 0;
+            JQ.Filters.Trade.Filters.Indexed.Option = BeforeDayToString(mConfigData.Options.SearchBeforeDay);
+            if (itemOptions.PriceMin > 0)
+                JQ.Filters.Trade.Filters.Price = TradeQuery.Range(itemOptions.PriceMin, TradeQuery.NoValue);
+
+            // equipment_filters: 홈(rune_sockets) 체크 또는 DPS(equip.*) 행이 체크됐을 때만 포함
+            List<Itemfilter> equipProps = itemOptions.itemfilters.FindAll(f => f.id.StartsWith("equip.") && !f.disabled);
+            if (itemOptions.ChkSocket == true || equipProps.Count > 0)
             {
-                JsonData jsonData = new JsonData();
-                jsonData.Query = new q_Query();
-                q_Query JQ = jsonData.Query;
+                JQ.Filters.Equipment = new q_Equipment_filters();
+                if (itemOptions.ChkSocket == true)
+                    JQ.Filters.Equipment.Filters.RuneSockets = new q_Min_And_Max { Min = itemOptions.SocketMin, Max = itemOptions.SocketMax };
+                foreach (Itemfilter f in equipProps)
+                    JQ.Filters.Equipment.Filters.Set(f.id.Substring(6), new q_Min_And_Max { Min = f.min, Max = f.max });
+            }
 
-                jsonData.Sort.Price = "asc";
+            if (itemOptions.ChkQuality)
+                JQ.Filters.Type.Filters.Quality = TradeQuery.Range(itemOptions.QualityMin, itemOptions.QualityMax);
 
-                if (mItemBaseName == null || mItemBaseName.Ids == null) return "";
-                byte lang_type = mItemBaseName.LangType;
-                string Inherit = mItemBaseName.Ids.Length > 0 ? mItemBaseName.Ids[0] : "any";
+            // misc_filters: 타락/미확인/레벨을 쓸 때만 포함
+            q_Misc_filters_filters misc = new q_Misc_filters_filters();
+            if (itemOptions.ChkLv && Inherit != "map")
+            {
+                q_Min_And_Max level = TradeQuery.Range(itemOptions.LvMin, itemOptions.LvMax);
+                if (Inherit == "gem") misc.Gem_level = level;
+                else misc.Ilvl = level;
+            }
+            if (itemOptions.Corrupt != 0) misc.Corrupted = new q_Option { Option = itemOptions.Corrupt == 1 ? "true" : "false" };
+            if (itemOptions.ChkUnidentify) misc.Identified = new q_Option { Option = "false" };
+            if (misc.Ilvl != null || misc.Gem_level != null || misc.Corrupted != null || misc.Identified != null)
+                JQ.Filters.Misc = new q_Misc_filters { Filters = misc };
 
-                JQ.Stats = new q_Stats[1] { new q_Stats { Type = "and", Filters = new q_Stats_filters[0] } };
-                JQ.Status.Option = "securable";
+            // map_filters: 맵 티어 체크 또는 경로석 속성(map.*) 행이 체크됐을 때만 포함
+            bool useMapTier = Inherit == "map" && itemOptions.ChkLv == true;
+            List<Itemfilter> mapProps = itemOptions.itemfilters.FindAll(f => f.id.StartsWith("map.") && !f.disabled);
+            if (useMapTier || mapProps.Count > 0)
+            {
+                JQ.Filters.Map = new q_Map_filters();
+                if (useMapTier)
+                    JQ.Filters.Map.Filters.Tier = new q_Min_And_Max { Min = itemOptions.LvMin, Max = itemOptions.LvMax };
+                foreach (Itemfilter f in mapProps)
+                    JQ.Filters.Map.Filters.Set(f.id.Substring(4), new q_Min_And_Max { Min = f.min, Max = f.max });
+            }
 
-                string rarityId = itemOptions.RarityAt > 0 ? mParserData.Rarity.Entries[itemOptions.RarityAt - 1].Id : null;
-                string categoryOption = Inherit == "jewel" ? Inherit : string.Join(".", mItemBaseName.Ids);
-                if (itemOptions.ByType) categoryOption = mItemTypeOption;
-                // 글로벌 서버는 영문 이름/타입으로 검색해야 함
-                bool isGlobal = RS.ServerLang == 1;
-                TradeQuery.SetItem(JQ, isGlobal ? mItemBaseName.NameEN : mItemBaseName.NameKR, isGlobal ? mItemBaseName.TypeEN : mItemBaseName.TypeKR,
-                    categoryOption, rarityId == "unique", itemOptions.ByType);
-                TradeQuery.SetRarity(JQ, rarityId);
+            // map.* / equip.* 행은 위 map_filters / equipment_filters로 갔으므로 stats에서는 제외
+            int statCount = itemOptions.itemfilters.FindAll(f => !f.id.StartsWith("map.") && !f.id.StartsWith("equip.")).Count;
 
-                JQ.Filters.Trade.Disabled = mConfigData.Options.SearchBeforeDay == 0;
-                JQ.Filters.Trade.Filters.Indexed.Option = BeforeDayToString(mConfigData.Options.SearchBeforeDay);
-                if (itemOptions.PriceMin > 0)
-                    JQ.Filters.Trade.Filters.Price = TradeQuery.Range(itemOptions.PriceMin, TradeQuery.NoValue);
+                        if (statCount > 0)
+            {
+                List<q_Stats_filters> andFilters = new List<q_Stats_filters>();
+                List<q_Stats> countGroups = new List<q_Stats>();
 
-                // equipment_filters: 홈(rune_sockets) 체크 또는 DPS(equip.*) 행이 체크됐을 때만 포함
-                List<Itemfilter> equipProps = itemOptions.itemfilters.FindAll(f => f.id.StartsWith("equip.") && !f.disabled);
-                if (itemOptions.ChkSocket == true || equipProps.Count > 0)
+                for (int i = 0; i < itemOptions.itemfilters.Count; i++)
                 {
-                    JQ.Filters.Equipment = new q_Equipment_filters();
-                    if (itemOptions.ChkSocket == true)
-                        JQ.Filters.Equipment.Filters.RuneSockets = new q_Min_And_Max { Min = itemOptions.SocketMin, Max = itemOptions.SocketMax };
-                    foreach (Itemfilter f in equipProps)
-                        JQ.Filters.Equipment.Filters.Set(f.id.Substring(6), new q_Min_And_Max { Min = f.min, Max = f.max });
-                }
+                    string input = itemOptions.itemfilters[i].text;
+                    string id = itemOptions.itemfilters[i].id;
+                    string type = itemOptions.itemfilters[i].id.Split('.')[0];
+                    if (type == "map" || type == "equip") continue;
 
-                if (itemOptions.ChkQuality)
-                    JQ.Filters.Type.Filters.Quality = TradeQuery.Range(itemOptions.QualityMin, itemOptions.QualityMax);
-
-                // misc_filters: 타락/미확인/레벨을 쓸 때만 포함
-                q_Misc_filters_filters misc = new q_Misc_filters_filters();
-                if (itemOptions.ChkLv && Inherit != "map")
-                {
-                    q_Min_And_Max level = TradeQuery.Range(itemOptions.LvMin, itemOptions.LvMax);
-                    if (Inherit == "gem") misc.Gem_level = level;
-                    else misc.Ilvl = level;
-                }
-                if (itemOptions.Corrupt != 0) misc.Corrupted = new q_Option { Option = itemOptions.Corrupt == 1 ? "true" : "false" };
-                if (itemOptions.ChkUnidentify) misc.Identified = new q_Option { Option = "false" };
-                if (misc.Ilvl != null || misc.Gem_level != null || misc.Corrupted != null || misc.Identified != null)
-                    JQ.Filters.Misc = new q_Misc_filters { Filters = misc };
-
-                // map_filters: 맵 티어 체크 또는 경로석 속성(map.*) 행이 체크됐을 때만 포함
-                bool useMapTier = Inherit == "map" && itemOptions.ChkLv == true;
-                List<Itemfilter> mapProps = itemOptions.itemfilters.FindAll(f => f.id.StartsWith("map.") && !f.disabled);
-                if (useMapTier || mapProps.Count > 0)
-                {
-                    JQ.Filters.Map = new q_Map_filters();
-                    if (useMapTier)
-                        JQ.Filters.Map.Filters.Tier = new q_Min_And_Max { Min = itemOptions.LvMin, Max = itemOptions.LvMax };
-                    foreach (Itemfilter f in mapProps)
-                        JQ.Filters.Map.Filters.Set(f.id.Substring(4), new q_Min_And_Max { Min = f.min, Max = f.max });
-                }
-
-                // map.* / equip.* 행은 위 map_filters / equipment_filters로 갔으므로 stats에서는 제외
-                int statCount = itemOptions.itemfilters.FindAll(f => !f.id.StartsWith("map.") && !f.id.StartsWith("equip.")).Count;
-
-                bool error_filter = false;
-
-                if (statCount > 0)
-                {
-                    List<q_Stats_filters> andFilters = new List<q_Stats_filters>();
-                    List<q_Stats> countGroups = new List<q_Stats>();
-
-                    for (int i = 0; i < itemOptions.itemfilters.Count; i++)
+                    if (input.Trim() != "")
                     {
-                        string input = itemOptions.itemfilters[i].text;
-                        string id = itemOptions.itemfilters[i].id;
-                        string type = itemOptions.itemfilters[i].id.Split('.')[0];
-                        if (type == "map" || type == "equip") continue;
+                        string type_name = RS.lFilterType[type];
 
-                        if (input.Trim() != "")
+                        DataResult filterResult = Array.Find(mFilterData[lang_type].Result, x => x.Label == type_name);
+
+                        // 무기에 경우 pseudo_adds_[a-z]+_damage 옵션은 공격 시 가 붙음
+                        if (type == "pseudo" && Inherit == "weapon" && Regex.IsMatch(id, @"^pseudo.pseudo_adds_[a-z]+_damage$"))
                         {
-                            string type_name = RS.lFilterType[type];
+                            id = id + "_to_attacks";
+                        }
 
-                            DataResult filterResult = Array.Find(mFilterData[lang_type].Result, x => x.Label == type_name);
+                        if (filterResult == null)
+                        {
+                            continue;
+                        }
 
-                            // 무기에 경우 pseudo_adds_[a-z]+_damage 옵션은 공격 시 가 붙음
-                            if (type == "pseudo" && Inherit == "weapon" && Regex.IsMatch(id, @"^pseudo.pseudo_adds_[a-z]+_damage$"))
+                        DataEntrie filter = Array.Find(filterResult.Entries, x => x.Id == id && x.Type == type);
+
+                        if (filter != null && (filter.Id ?? "").Trim() != "")
+                        {
+                            Itemfilter row = itemOptions.itemfilters[i];
+                            q_Stats_filters ToStatFilter(string statId) => new q_Stats_filters
                             {
-                                id = id + "_to_attacks";
-                            }
+                                Id = statId,
+                                Disabled = row.disabled,
+                                Value = new q_Min_And_Max { Min = row.min, Max = row.max }
+                            };
 
-                            if (filterResult == null)
+                            // 문구가 완전히 같은 stat이 여럿이면(예: "주문 피해 #% 증폭" 3개) 텍스트만으로는
+                            // 아이템의 실제 ID를 알 수 없다 → "그중 1개 이상 일치"(count) 그룹으로 검색.
+                            // 묶음은 점수가 비싸므로, 이 종류의 아이템에 없는 ID는 미리 뺀다.
+                            DataEntrie[] twins = row.disabled ? new DataEntrie[] { filter }
+                                : StatMatcher.RemoveAbsentStats(StatMatcher.FindSameTextStats(filter, filterResult.Entries), categoryOption);
+                            if (twins.Length > 1)
                             {
-                                continue;
-                            }
-
-                            DataEntrie filter = Array.Find(filterResult.Entries, x => x.Id == id && x.Type == type);
-
-                            if (filter != null && (filter.Id ?? "").Trim() != "")
-                            {
-                                Itemfilter row = itemOptions.itemfilters[i];
-                                q_Stats_filters ToStatFilter(string statId) => new q_Stats_filters
+                                countGroups.Add(new q_Stats
                                 {
-                                    Id = statId,
-                                    Disabled = row.disabled,
-                                    Value = new q_Min_And_Max { Min = row.min, Max = row.max }
-                                };
-
-                                // 문구가 완전히 같은 stat이 여럿이면(예: "주문 피해 #% 증폭" 3개) 텍스트만으로는
-                                // 아이템의 실제 ID를 알 수 없다 → "그중 1개 이상 일치"(count) 그룹으로 검색.
-                                // 묶음은 점수가 비싸므로, 이 종류의 아이템에 없는 ID는 미리 뺀다.
-                                DataEntrie[] twins = row.disabled ? new DataEntrie[] { filter }
-                                    : StatMatcher.RemoveAbsentStats(StatMatcher.FindSameTextStats(filter, filterResult.Entries), categoryOption);
-                                if (twins.Length > 1)
-                                {
-                                    countGroups.Add(new q_Stats
-                                    {
-                                        Type = "count",
-                                        Value = new q_Min_And_Max { Min = 1, Max = 99999 },
-                                        Filters = Array.ConvertAll(twins, t => ToStatFilter(t.Id))
-                                    });
-                                }
-                                else
-                                {
-                                    andFilters.Add(ToStatFilter(twins[0].Id));
-                                }
+                                    Type = "count",
+                                    Value = new q_Min_And_Max { Min = 1, Max = 99999 },
+                                    Filters = Array.ConvertAll(twins, t => ToStatFilter(t.Id))
+                                });
                             }
                             else
                             {
-                                error_filter = true;
-                                itemOptions.itemfilters[i].isNull = true;
+                                andFilters.Add(ToStatFilter(twins[0].Id));
                             }
                         }
+                        else
+                        {
+                            hasUnknownStat = true;
+                            itemOptions.itemfilters[i].isNull = true;
+                        }
                     }
-
-                    countGroups.Insert(0, new q_Stats { Type = "and", Filters = andFilters.ToArray() });
-                    JQ.Stats = countGroups.ToArray();
                 }
 
-                //if (!ckSocket.Dispatcher.CheckAccess())
-                //else if (ckSocket.Dispatcher.CheckAccess())
+                countGroups.Insert(0, new q_Stats { Type = "and", Filters = andFilters.ToArray() });
+                JQ.Stats = countGroups.ToArray();
+            }
+
+            return jsonData;
+        }
+
+        private string CreateJson(ItemOption itemOptions, bool useSaleType)
+        {
+            try
+            {
+                bool error_filter;
+                JsonData jsonData = BuildQuery(itemOptions, out error_filter);
+                if (jsonData == null) return "";
 
                 string sEntity = TradeQuery.ToJson(jsonData);
 
@@ -1446,7 +1570,7 @@ namespace Poe2TradeSearch
                             {
                                 if (itemOptions.itemfilters[i].isNull)
                                 {
-                                    ((TextBox)this.FindName("tbOpt" + i)).Background = System.Windows.Media.Brushes.Red;
+                                    ((TextBox)this.FindName("tbOpt" + i)).SetResourceReference(Control.BackgroundProperty, "AppDanger");
                                     ((TextBox)this.FindName("tbOpt" + i + "_0")).Text = "error";
                                     ((TextBox)this.FindName("tbOpt" + i + "_1")).Text = "error";
                                     ((CheckBox)this.FindName("tbOpt" + i + "_2")).IsChecked = false;
@@ -1488,6 +1612,8 @@ namespace Poe2TradeSearch
             string json_entity = "";
             string msg = "정보가 없습니다";
             string msg_2 = "";
+            int listingTotal = 0;
+            List<PriceTag> prices = new List<PriceTag>(); // 싼 순서. 화면에는 앞의 5개만 보여 준다.
 
             try
             {
@@ -1562,7 +1688,7 @@ namespace Poe2TradeSearch
                             msg = error;
                             if (error == TradeError.TooManyConditions)
                             {
-                                msg = "조건이 너무 많습니다. 옵션을 줄이고 여기를 클릭하세요";
+                                msg = "조건이 너무 많습니다. 옵션을 줄이고 다시 검색하세요";
                                 UpdatePriceUi(ct, () => ShowTooManyConditions(true));
                             }
                         }
@@ -1576,6 +1702,7 @@ namespace Poe2TradeSearch
                         {
                             ResultData resultData = Json.Deserialize<ResultData>(request_result);
                             resultCount = resultData.Result != null ? resultData.Result.Length : 0;
+                            listingTotal = resultData.Total;
 
                             if (resultCount > 0)
                             {
@@ -1653,6 +1780,12 @@ namespace Poe2TradeSearch
                                                         account));
                                                 });
 
+                                                prices.Add(new PriceTag
+                                                {
+                                                    Amount = amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                                                    Currency = currencyItem != null ? currencyItem.Text[0] : currency
+                                                });
+
                                                 // 1 미만을 반올림하면 "0 엑잘"이 되므로 소수점을 그대로 둔다.
                                                 double shown = amount < 1 ? Math.Round(amount, 2) : Math.Round(amount - 0.1);
                                                 key = (shown > 0 ? shown : amount).ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + keyName;
@@ -1724,7 +1857,8 @@ namespace Poe2TradeSearch
 
                 UpdatePriceUi(ct, delegate ()
                 {
-                    tkPriceInfo.Text = msg + (msg_2 != "" ? " | " + msg_2 : "");
+                    if (prices.Count > 0) ShowPrice(prices, listingTotal, msg + (msg_2 != "" ? "\n" + msg_2 : ""));
+                    else SetPriceStatus(msg);
                 });
 
                 UpdatePriceUi(ct, delegate ()
@@ -1751,14 +1885,8 @@ namespace Poe2TradeSearch
         {
             if (mTooManyConditions == on) return;
             mTooManyConditions = on;
-            tkPriceInfo.FontWeight = on ? FontWeights.Bold : FontWeights.Normal;
-            tkPriceInfo.Foreground = GetPriceInfoBrush();
-        }
-
-        private System.Windows.Media.Brush GetPriceInfoBrush()
-        {
-            return mTooManyConditions ? System.Windows.Media.Brushes.Red
-                : (System.Windows.Media.Brush)System.Windows.Application.Current.Resources["AppTextBoxText"];
+            tkPriceInfo.SetResourceReference(TextBlock.ForegroundProperty, on ? "AppDanger" : "AppPrice");
+            RefreshScoreLater();
         }
 
         private void UpdatePriceThreadWorker(ItemOption itemOptions, string[] exchange)
@@ -1772,7 +1900,8 @@ namespace Poe2TradeSearch
 
                 liPrice.Items.Clear();
                 tkPriceCount.Text = ".";
-                tkPriceInfo.Text = "시세 확인중...";
+                SetPriceStale(false);
+                SetPriceStatus("시세 확인중...");
                 cbPriceListTotal.Text = "0/0 검색";
 
                 // 이전 토큰 소스 취소 후 해제 (WaitHandle 커널 핸들 누수 방지)
@@ -1847,7 +1976,7 @@ namespace Poe2TradeSearch
                     // 속도 조절/제한 대기 중에는 자동 숨김 타이머를 멈춰 창이 닫히지 않게 한다.
                     // 검색 완료 후 UpdatePrice finally의 RestartHideTimer가 HideDelay로 다시 시작한다.
                     mHideTimer?.Stop();
-                    tkPriceInfo.Text = label;
+                    SetPriceStatus(label);
                 });
 
                 System.Threading.Thread.Sleep(wait > 1 ? 1000 : (int)(wait * 1000) + 50);
@@ -1857,7 +1986,7 @@ namespace Poe2TradeSearch
             {
                 UpdatePriceUi(ct, delegate ()
                 {
-                    tkPriceInfo.Text = "시세 확인중...";
+                    SetPriceStatus("시세 확인중...");
                 });
             }
         }
@@ -1870,13 +1999,13 @@ namespace Poe2TradeSearch
             {
                 mAutoSearchTimer.Stop();
                 if (liPrice.Items.Count == 0 && tkPriceCount.Text != ".")
-                    tkPriceInfo.Text = (string)tkPriceInfo.Tag;
+                    SetPriceStatus((string)tkPriceInfo.Tag);
             }
             else
             {
                 mAutoSearchTimerCount--;
                 if (liPrice.Items.Count == 0 && tkPriceCount.Text != ".")
-                    tkPriceInfo.Text = (string)tkPriceInfo.Tag + " (" + mAutoSearchTimerCount + ")";
+                    SetPriceStatus((string)tkPriceInfo.Tag + " (" + mAutoSearchTimerCount + ")");
             }
         }
 
