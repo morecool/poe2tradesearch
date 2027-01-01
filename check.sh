@@ -12,7 +12,7 @@ WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/app" "$WORK/test/tests"
 cp -R ./*.cs ./*.xaml Icon1.ico App.config Core Properties Themes tools/mac-check/app.csproj "$WORK/app/"
-cp -R Core "$WORK/test/"
+cp -R Core _POE_Data "$WORK/test/"
 cp -R tests/Data tests/*.cs tests/Tests.csproj "$WORK/test/tests/"
 
 echo "[1/2] csproj에 빠진 파일 확인"

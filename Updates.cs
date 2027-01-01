@@ -30,62 +30,9 @@ namespace Poe2TradeSearch
             return null;
         }
 
-        private void ProcessFilterData(PoeData rootClass, bool isKR)
-        {
-            for (int i = 0; i < rootClass.Result.Length; i++)
-            {
-                // 빈 그룹이 오면 아래 Entries[0]에서 터져 자동 갱신이 매번 실패한다.
-                if (rootClass.Result[i].Entries == null || rootClass.Result[i].Entries.Length == 0) continue;
-
-                if (
-                    rootClass.Result[i].Entries.Length > 0
-                    && RS.lFilterType.ContainsKey(rootClass.Result[i].Entries[0].Type)
-                )
-                {
-                    rootClass.Result[i].Label = RS.lFilterType[rootClass.Result[i].Entries[0].Type];
-                }
-
-                if (rootClass.Result[i].Entries[0].Type == "monster")
-                {
-                    for (int j = 0; j < rootClass.Result[i].Entries.Length; j++)
-                    {
-                        rootClass.Result[i].Entries[j].Text = rootClass.Result[i].Entries[j].Text.Replace(" (×#)", "");
-                    }
-                }
-            }
-
-            string local = isKR ? "(특정)" : " (Local)";
-
-            foreach (KeyValuePair<string, byte> itm in RS.lParticular)
-            {
-                for (int i = 0; i < rootClass.Result.Length; i++)
-                {
-                    int index = Array.FindIndex(rootClass.Result[i].Entries, x => x.Id.Substring(x.Id.IndexOf(".") + 1) == itm.Key);
-                    if (index > -1)
-                    {
-                        rootClass.Result[i].Entries[index].Text = rootClass.Result[i].Entries[index].Text.Replace(local, "");
-                        rootClass.Result[i].Entries[index].Part = itm.Value == 1 ? "weapon" : "armour";
-                    }
-                }
-            }
-
-            foreach (KeyValuePair<string, bool> itm in RS.lDisable)
-            {
-                for (int i = 0; i < rootClass.Result.Length; i++)
-                {
-                    int index = Array.FindIndex(rootClass.Result[i].Entries, x => x.Id.Substring(x.Id.IndexOf(".") + 1) == itm.Key);
-                    if (index > -1)
-                    {
-                        rootClass.Result[i].Entries[index].Text = "__DISABLE__";
-                        rootClass.Result[i].Entries[index].Part = "Disable";
-                    }
-                }
-            }
-        }
-
         private bool FilterDataUpdate(string path)
         {
-            return DataPairUpdate(path, "stats", "Filters", ProcessFilterData);
+            return DataPairUpdate(path, "stats", "Filters", StatData.Prepare);
         }
 
         private bool ItemDataUpdate(string path)
@@ -138,6 +85,7 @@ namespace Poe2TradeSearch
                 catch (Exception ex) { AppLog.Write("[REFRESH] " + prefix + " 데이터 받기 실패: " + ex.Message + "\r\n"); }
             });
 
+            thread.IsBackground = true;
             thread.Start();
             thread.Join();
 

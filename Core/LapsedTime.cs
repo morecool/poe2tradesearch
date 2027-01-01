@@ -12,7 +12,11 @@ namespace Poe2TradeSearch
             DateTime time;
             if (!DateTime.TryParse(listedAt, CultureInfo.InvariantCulture,
                 DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out time)) return "";
+            return Describe(time, utcNow);
+        }
 
+        internal static string Describe(DateTime time, DateTime utcNow)
+        {
             TimeSpan elapsed = utcNow - time;
             if (elapsed.TotalMinutes < 1) return "방금"; // PC 시계가 느리면 음수일 수도 있다
             if (elapsed.TotalHours < 1) return (int)elapsed.TotalMinutes + "분 전";

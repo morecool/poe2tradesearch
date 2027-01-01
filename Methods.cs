@@ -1634,218 +1634,25 @@ namespace Poe2TradeSearch
             });
         }
 
-        private void UpdatePrice(string[] entity, int listCount, System.Threading.CancellationToken ct = default)
+        // 최근 검색 결과. 같은 조건을 다시 묻지 않게 한다.
+        private readonly PriceSearchCache mPriceCache = new PriceSearchCache();
+
+        /// <param name="useCache">조금 전 같은 조건으로 찾은 결과가 있으면 거래소에 묻지 않고 보여 준다</param>
+        private void UpdatePrice(string[] entity, int listCount, bool useCache, System.Threading.CancellationToken ct)
         {
-            string url_string = "";
-            string json_entity = "";
             string msg = "정보가 없습니다";
-            string msg_2 = "";
-            int listingTotal = 0;
-            List<PriceTag> prices = new List<PriceTag>(); // 싼 순서. 화면에는 앞의 5개만 보여 준다.
+            PriceSearch search = null;
 
             try
             {
-                if (entity.Length > 0 && !string.IsNullOrEmpty(entity[0]))
+                if (entity.Length > 1)
                 {
-                    if (entity.Length == 1)
-                    {
-                        json_entity = entity[0];
-                        url_string = RS.TradeApi[RS.ServerLang] + RS.ServerType;
-
-                        // search 보내기 전 강제 throttle: 한도 근접/차단이면 안전해질 때까지 대기.
-                        WaitForRateLimit("trade-search-request-limit", ct);
-                    }
-                    string error = "";
-                    string request_result = entity.Length == 1 ? SendHTTP(json_entity, url_string, mConfigData.Options.ServerTimeout, out error) : null;
-                    ct.ThrowIfCancellationRequested();
-
-                    // ninja 화폐 시세 조회 (entity.Length > 1 = 화폐 교환 모드)
-                    if (entity.Length > 1)
-                    {
-                        // 캐시가 없거나 오래됐거나 리그가 바뀌었으면 갱신 (유효하면 바로 돌아옴)
-                        FetchNinjaPrices();
-
-                        double haveVal = GetNinjaDivineValue(entity[0]);
-                        double wantVal = GetNinjaDivineValue(entity[1]);
-
-                        ParserDictionary haveItem = GetExchangeItem(entity[0]);
-                        ParserDictionary wantItem = GetExchangeItem(entity[1]);
-                        string haveName = haveItem != null ? haveItem.Text[0] : entity[0];
-                        string wantName = wantItem != null ? wantItem.Text[0] : entity[1];
-                        haveName = ShortenCurrencyName(haveName);
-
-                        if (haveVal > 0 && wantVal > 0)
-                        {
-                            double ratio = haveVal / wantVal;
-                            string ratioStr = ratio >= 1
-                                ? Math.Round(ratio, 2).ToString(System.Globalization.CultureInfo.InvariantCulture)
-                                : Math.Round(ratio, 4).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                            double haveEx = haveVal * mNinjaExaltedRate;
-                            string exRounded = (haveEx >= 1 ? Math.Round(haveEx, 1) : Math.Round(haveEx, 2)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                            if (haveVal >= 1)
-                            {
-                                // 신성 이상: 엑잘 + 신성 표시
-                                string divRounded = Math.Round(haveVal, 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                                msg = "1 " + haveName + " ≈ " + exRounded + " 엑잘 = " + divRounded + " 신성";
-                            }
-                            else
-                            {
-                                // 신성 미만: 엑잘만 표시
-                                msg = "1 " + haveName + " ≈ " + exRounded + " 엑잘";
-                            }
-                        }
-                        else if (haveVal <= 0)
-                        {
-                            msg = haveName + " 시세 정보 없음";
-                        }
-
-                        UpdatePriceUi(ct, delegate ()
-                        {
-                            cbPriceListTotal.Text = "";
-                        });
-                    }
-                    else if (request_result == null)
-                    {
-                        double remain;
-                        if (RateLimit.IsBlocked(out remain))
-                        {
-                            msg = string.Format("너무 잦은 검색으로 일시 제한 — {0}초 후 가능", (int)Math.Ceiling(remain));
-                        }
-                        else
-                        {
-                            msg = error;
-                            if (error == TradeError.TooManyConditions)
-                            {
-                                msg = "조건이 너무 많습니다. 옵션을 줄이거나\n거래소에서 찾기를 누르세요";
-                                UpdatePriceUi(ct, delegate ()
-                                {
-                                    mComplexQuery = json_entity;
-                                    ShowTooManyConditions(true);
-                                });
-                            }
-                        }
-                    }
-                    else if (request_result != null)
-                    {
-                        int total = 0;
-                        int resultCount = 0;
-                        Dictionary<string, int> currencys = new Dictionary<string, int>();
-                        // 일반 trade API
-                        {
-                            ResultData resultData = Json.Deserialize<ResultData>(request_result);
-                            resultCount = resultData.Result != null ? resultData.Result.Length : 0;
-                            listingTotal = resultData.Total;
-
-                            if (resultCount > 0)
-                            {
-                                for (int x = 0; x < listCount; x++)
-                                {
-                                    string[] tmp = new string[10];
-                                    int cnt = x * 10;
-                                    if (cnt >= resultData.Result.Length) break;
-                                    int tmpLen = 0;
-                                    for (int i = 0; i < 10; i++)
-                                    {
-                                        if (i + cnt >= resultData.Result.Length) break;
-                                        // listing id를 URL 경로에 넣기 전 검증 (URL 조작 방지). 비정상 id는 제외.
-                                        string lid = resultData.Result[i + cnt];
-                                        if (IsSafeTradeId(lid))
-                                            tmp[tmpLen++] = lid;
-                                    }
-                                    if (tmpLen == 0) continue; // 유효한 listing id 없음
-
-                                    string json_result = "";
-                                    // 검색 id가 비정상이면 query 생략 (EscapeDataString이 인코딩하지만 방어적으로 검증)
-                                    string queryPart = IsSafeTradeId(resultData.ID) ? "?query=" + Uri.EscapeDataString(resultData.ID) : "";
-                                    string url = RS.FetchApi[RS.ServerLang] + string.Join(",", tmp, 0, tmpLen) + queryPart;
-
-                                    // fetch 보내기 전 강제 throttle: 거래소가 알려준 한도/차단에 맞춰 대기.
-                                    WaitForRateLimit("trade-fetch-request-limit", ct);
-
-                                    // 실패(429 등)하면 이 묶음은 건너뛴다. 차단 시각은 SendHTTP가 반영한다.
-                                    json_result = SendHTTP(null, url, mConfigData.Options.ServerTimeout) ?? "";
-
-                                    if (json_result != "")
-                                    {
-                                        FetchData fetchData = Json.Deserialize<FetchData>(json_result);
-                                        for (int i = 0; i < (fetchData?.Result?.Length ?? 0); i++)
-                                        {
-                                            // 조회하는 사이 팔리거나 내려간 매물은 null로 온다. 뒤의 매물은 살아 있다.
-                                            if (fetchData.Result[i]?.Listing == null) continue;
-                                            if (fetchData.Result[i].Listing.Price != null && fetchData.Result[i].Listing.Price.Amount > 0)
-                                            {
-                                                string key = "";
-                                                string indexed = fetchData.Result[i].Listing.Indexed;
-                                                string account = fetchData.Result[i].Listing.Account?.Name ?? "";
-                                                string currency = fetchData.Result[i].Listing.Price.Currency;
-                                                double amount = fetchData.Result[i].Listing.Price.Amount;
-
-                                                ParserDictionary currencyItem = GetExchangeItem(currency);
-                                                string keyName = ShortenCurrencyName(currencyItem != null ? currencyItem.Text[0] : currency);
-
-                                                UpdatePriceUi(ct, delegate ()
-                                                {
-                                                    liPrice.Items.Add(String.Format("{0} {1} [{2}]",
-                                                        LapsedTime.Describe(indexed, DateTime.UtcNow).PadRight(10, ' '),
-                                                        (amount + " " + keyName).PadRight(12, ' '),
-                                                        account));
-                                                });
-
-                                                prices.Add(new PriceTag
-                                                {
-                                                    Amount = amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
-                                                    Currency = currencyItem != null ? currencyItem.Text[0] : currency
-                                                });
-
-                                                // 1 미만을 반올림하면 "0 엑잘"이 되므로 소수점을 그대로 둔다.
-                                                double shown = amount < 1 ? Math.Round(amount, 2) : Math.Round(amount - 0.1);
-                                                key = (shown > 0 ? shown : amount).ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + keyName;
-                                                if (currencys.ContainsKey(key)) currencys[key]++;
-                                                else currencys.Add(key, 1);
-                                                total++;
-                                            }
-                                        }
-                                    }
-
-                                    ct.ThrowIfCancellationRequested();
-                                }
-
-                                if (currencys.Count > 0)
-                                {
-                                    List<KeyValuePair<string, int>> myList = new List<KeyValuePair<string, int>>(currencys);
-                                    string first = myList[0].Key;
-                                    string last = myList[myList.Count - 1].Key;
-                                    myList.Sort((a, b) => -1 * a.Value.CompareTo(b.Value));
-                                    for (int i = 0; i < myList.Count; i++)
-                                    {
-                                        if (i == 2) break;
-                                        if (myList[i].Value < 2) continue;
-                                        msg_2 += (msg_2 != "" ? ", " : "많은 가격 ") + myList[i].Key + "(" + myList[i].Value + "개)";
-                                    }
-                                    // 싼 순서로 앞쪽 매물만 조회하므로 last는 전체 최고가가 아니다.
-                                    msg = "최저가 " + (first == last ? first : first + " ~ " + last);
-                                }
-                            }
-
-                            UpdatePriceUi(ct, delegate ()
-                            {
-                                cbPriceListTotal.Text = total + "/" + resultCount + " 검색";
-                            });
-
-                            if (resultData.Total == 0)
-                            {
-                                msg = "해당 물품의 거래가 없습니다";
-                            }
-                            else if (currencys.Count == 0)
-                            {
-                                double remain;
-                                if (RateLimit.IsBlocked(out remain))
-                                    msg = string.Format("너무 잦은 검색으로 일시 제한 — {0}초 후 가능", (int)Math.Ceiling(remain));
-                                else
-                                    msg = "시세 조회 실패: 클릭하여 다시 시도해주세요";
-                            }
-                        }
-                    }
+                    msg = DescribeExchangePrice(entity[0], entity[1]);
+                    UpdatePriceUi(ct, () => cbPriceListTotal.Text = "");
+                }
+                else if (!string.IsNullOrEmpty(entity[0]))
+                {
+                    search = SearchPrices(entity[0], listCount, useCache, ct, ref msg);
                 }
             }
             catch (OperationCanceledException) { }
@@ -1864,28 +1671,187 @@ namespace Poe2TradeSearch
                 {
                     mLockUpdatePrice = false; // 취소된 검색이 새 검색의 잠금을 풀지 않도록 여기서 해제
                     if (tkPriceCount.Text == ".") tkPriceCount.Text = ""; // 값 . 이면 읽는중 표시 끝나면 처리
-                });
 
-                UpdatePriceUi(ct, delegate ()
-                {
-                    if (prices.Count > 0) ShowPrice(prices, listingTotal, msg + (msg_2 != "" ? "\n" + msg_2 : ""));
-                    else SetPriceStatus(msg);
-                });
-
-                UpdatePriceUi(ct, delegate ()
-                {
-                    if (liPrice.Items.Count == 0)
+                    if (search != null && search.Listings.Count > 0) ShowSearch(search, search.Listings, false);
+                    else
                     {
-                        liPrice.Items.Add(msg + (msg_2 != "" ? " | " + msg_2 : ""));
+                        SetPriceStatus(msg);
+                        liPrice.Items.Clear();
+                        liPrice.Items.Add(msg);
                     }
-                });
-
-                // 시세 표시 완료 → 5초 자동 숨김 타이머 시작/재시작
-                UpdatePriceUi(ct, delegate ()
-                {
+                    // 시세 표시 완료 → 자동 숨김 타이머 시작/재시작
                     RestartHideTimer();
                 });
             }
+        }
+
+        // 화폐 시세 (poe.ninja)
+        private string DescribeExchangePrice(string have, string want)
+        {
+            // 캐시가 없거나 오래됐거나 리그가 바뀌었으면 갱신 (유효하면 바로 돌아옴)
+            FetchNinjaPrices();
+
+            double haveVal = GetNinjaDivineValue(have);
+            double wantVal = GetNinjaDivineValue(want);
+
+            ParserDictionary haveItem = GetExchangeItem(have);
+            string haveName = ShortenCurrencyName(haveItem != null ? haveItem.Text[0] : have);
+
+            if (haveVal <= 0) return haveName + " 시세 정보 없음";
+            if (wantVal <= 0) return "정보가 없습니다";
+
+            double haveEx = haveVal * mNinjaExaltedRate;
+            string text = "1 " + haveName + " ≈ "
+                + (haveEx >= 1 ? Math.Round(haveEx, 1) : Math.Round(haveEx, 2)).ToString(System.Globalization.CultureInfo.InvariantCulture) + " 엑잘";
+            // 신성 이상이면 신성으로도 표시
+            return haveVal < 1 ? text : text + " = " + Math.Round(haveVal, 2).ToString(System.Globalization.CultureInfo.InvariantCulture) + " 신성";
+        }
+
+        /// <summary>
+        /// 거래소에서 매물을 찾는다. 첫 묶음을 받으면 최저가부터 보여 주고 나머지를 마저 받는다.
+        /// 보여 줄 매물이 없으면 이유를 msg에 담는다.
+        /// </summary>
+        private PriceSearch SearchPrices(string query, int pages, bool useCache, System.Threading.CancellationToken ct, ref string msg)
+        {
+            string url = RS.TradeApi[RS.ServerLang] + RS.ServerType;
+
+            PriceSearch search = useCache ? mPriceCache.FindPrices(url, query, pages, DateTime.UtcNow) : null;
+            if (search != null)
+            {
+                if (search.Total == 0) msg = "해당 물품의 거래가 없습니다 (" + LapsedTime.Describe(search.SearchedAt, DateTime.UtcNow) + " 조회)";
+                return search;
+            }
+
+            // search 보내기 전 강제 throttle: 한도 근접/차단이면 안전해질 때까지 대기.
+            WaitForRateLimit("trade-search-request-limit", ct, SetPriceStatus);
+
+            string error;
+            string response = SendHTTP(query, url, mConfigData.Options.ServerTimeout, out error);
+            ct.ThrowIfCancellationRequested();
+            double remain;
+            if (response == null)
+            {
+                msg = error;
+                if (RateLimit.IsBlocked(out remain)) msg = BlockedMessage(remain);
+                else if (error == TradeError.TooManyConditions)
+                {
+                    msg = "조건이 너무 많습니다. 옵션을 줄이거나\n거래소에서 찾기를 누르세요";
+                    UpdatePriceUi(ct, delegate ()
+                    {
+                        mComplexQuery = query;
+                        ShowTooManyConditions(true);
+                    });
+                }
+                return null;
+            }
+
+            ResultData result = Json.Deserialize<ResultData>(response);
+            string[] ids = result.Result ?? new string[0];
+            search = new PriceSearch
+            {
+                Url = url,
+                Query = query,
+                Id = IsSafeTradeId(result.ID) ? result.ID : "",
+                Pages = pages,
+                Total = result.Total,
+                Found = ids.Length,
+                SearchedAt = DateTime.UtcNow
+            };
+            mPriceCache.Add(search); // 매물을 다 받기 전에도 결과 페이지는 열 수 있다
+
+            bool failed = false;
+            for (int page = 0; page < pages && page * 10 < ids.Length; page++)
+            {
+                // listing id를 URL 경로에 넣기 전 검증 (URL 조작 방지). 비정상 id는 제외.
+                string[] pageIds = ids.Skip(page * 10).Take(10).Where(IsSafeTradeId).ToArray();
+                if (pageIds.Length == 0) continue;
+
+                // fetch 보내기 전 강제 throttle. 이미 보여 준 가격은 지우지 않는다.
+                bool hasPrice = search.Listings.Count > 0;
+                WaitForRateLimit("trade-fetch-request-limit", ct, hasPrice ? (Action<string>)(text => tkPriceCount.Text = text) : SetPriceStatus);
+
+                List<PriceListing> listings = FetchListings(RS.FetchApi[RS.ServerLang] + string.Join(",", pageIds)
+                    + (search.Id != "" ? "?query=" + Uri.EscapeDataString(search.Id) : ""));
+                ct.ThrowIfCancellationRequested();
+                // 앞 묶음이 빠지면 뒤 묶음의 가격이 최저가로 보이므로 멈춘다.
+                if (listings == null) { failed = true; break; }
+                search.Listings.AddRange(listings);
+
+                bool hasMore = page + 1 < pages && (page + 1) * 10 < ids.Length;
+                if (hasMore && search.Listings.Count > 0)
+                {
+                    PriceSearch current = search;
+                    PriceListing[] soFar = search.Listings.ToArray();
+                    UpdatePriceUi(ct, () => ShowSearch(current, soFar, true));
+                }
+            }
+            search.IsComplete = !failed;
+
+            if (search.Total == 0) msg = "해당 물품의 거래가 없습니다";
+            else if (RateLimit.IsBlocked(out remain)) msg = BlockedMessage(remain);
+            else msg = "시세 조회 실패: 클릭하여 다시 시도해주세요";
+            return search;
+        }
+
+        private static string BlockedMessage(double remain)
+        {
+            return string.Format("너무 잦은 검색으로 일시 제한 — {0}초 후 가능", (int)Math.Ceiling(remain));
+        }
+
+        /// <summary>매물 한 묶음. 받지 못하면 null.</summary>
+        private List<PriceListing> FetchListings(string url)
+        {
+            // 차단(429) 시각은 SendHTTP가 반영한다.
+            string response = SendHTTP(null, url, mConfigData.Options.ServerTimeout);
+            if (string.IsNullOrEmpty(response)) return null;
+
+            FetchData data;
+            try { data = Json.Deserialize<FetchData>(response); }
+            catch (Exception ex)
+            {
+                AppLog.Write("[FETCH] 응답 읽기 실패: " + ex.Message + "\r\n");
+                return null;
+            }
+
+            List<PriceListing> listings = new List<PriceListing>();
+            foreach (FetchDataInfo info in data?.Result ?? new FetchDataInfo[0])
+            {
+                // 조회하는 사이 팔리거나 내려간 매물은 null로 온다.
+                FetchDataListing listing = info?.Listing;
+                if (listing?.Price == null || listing.Price.Amount <= 0) continue;
+
+                ParserDictionary currencyItem = GetExchangeItem(listing.Price.Currency);
+                string currency = currencyItem != null ? currencyItem.Text[0] : listing.Price.Currency ?? "";
+                listings.Add(new PriceListing
+                {
+                    ListedAt = listing.Indexed,
+                    Account = listing.Account?.Name ?? "",
+                    Amount = listing.Price.Amount,
+                    Currency = currency,
+                    ShortCurrency = ShortenCurrencyName(currency)
+                });
+            }
+            return listings;
+        }
+
+        private void ShowSearch(PriceSearch search, IList<PriceListing> listings, bool isLoading)
+        {
+            DateTime now = DateTime.UtcNow;
+            liPrice.Items.Clear();
+            foreach (PriceListing x in listings)
+                liPrice.Items.Add(String.Format("{0} {1} [{2}]",
+                    LapsedTime.Describe(x.ListedAt, now).PadRight(10, ' '), (x.Amount + " " + x.ShortCurrency).PadRight(12, ' '), x.Account));
+            cbPriceListTotal.Text = listings.Count + "/" + search.Found + " 검색";
+
+            List<PriceTag> prices = listings.Take(5).Select(x => new PriceTag
+            {
+                Amount = x.Amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                Currency = x.Currency
+            }).ToList();
+            ShowPrice(prices, search.Total, PriceSearch.Summarize(listings));
+
+            if (isLoading) tkPriceCount.Text += ", 더 찾는 중…";
+            else if ((now - search.SearchedAt).TotalMinutes >= 1) tkPriceCount.Text += " (" + LapsedTime.Describe(search.SearchedAt, now) + ")";
         }
 
         private Thread priceThread = null;
@@ -1901,7 +1867,7 @@ namespace Poe2TradeSearch
             RefreshScoreLater();
         }
 
-        private void UpdatePriceThreadWorker(ItemOption itemOptions, string[] exchange)
+        private void UpdatePriceThreadWorker(ItemOption itemOptions, string[] exchange, bool useCache = true)
         {
             if (!mLockUpdatePrice)
             {
@@ -1932,6 +1898,7 @@ namespace Poe2TradeSearch
                         UpdatePrice(
                             exchange != null ? exchange : new string[1] { CreateJson(itemOptions, true) },
                             listCount,
+                            useCache,
                             token
                         );
 
@@ -1967,8 +1934,8 @@ namespace Poe2TradeSearch
 
         // 요청 보내기 전 거래소 rate limit에 맞춰 강제 대기.
         // 백그라운드 검색 스레드에서 호출된다(UI 스레드 아님 → Sleep 허용).
-        // 대기 중에는 tkPriceInfo에 남은 초를 표시하고, 취소되면 즉시 중단한다.
-        private void WaitForRateLimit(string policy, System.Threading.CancellationToken ct)
+        // 대기 중에는 show로 남은 초를 표시하고, 취소되면 즉시 중단한다.
+        private void WaitForRateLimit(string policy, System.Threading.CancellationToken ct, Action<string> show)
         {
             bool waited = false;
             while (true)
@@ -1988,7 +1955,7 @@ namespace Poe2TradeSearch
                     // 속도 조절/제한 대기 중에는 자동 숨김 타이머를 멈춰 창이 닫히지 않게 한다.
                     // 검색 완료 후 UpdatePrice finally의 RestartHideTimer가 HideDelay로 다시 시작한다.
                     mHideTimer?.Stop();
-                    SetPriceStatus(label);
+                    show(label);
                 });
 
                 System.Threading.Thread.Sleep(wait > 1 ? 1000 : (int)(wait * 1000) + 50);
@@ -1998,7 +1965,7 @@ namespace Poe2TradeSearch
             {
                 UpdatePriceUi(ct, delegate ()
                 {
-                    SetPriceStatus("시세 확인중...");
+                    show("시세 확인중...");
                 });
             }
         }

@@ -104,9 +104,12 @@ jobs:
             Copy-Item -Path "_POE_Data/*" -Destination "release_dist/data/" -Force
         }
 
-        # 저장소의 Filters는 오래된 스냅샷인데 빌드 시각이 찍혀 앱의 24시간 자동 갱신을 막는다 → 배포본에서 제외.
-        # 신규 설치는 앱이 첫 실행 때 받고, 덮어쓰기 설치는 기존 파일의 날짜로 갱신 여부를 판단한다.
-        Remove-Item -Path "release_dist/data/Filters*.txt" -Force -ErrorAction SilentlyContinue
+        # 기본 데이터는 data/default에만 넣는다. data/에 넣으면 빌드 시각 때문에 앱의 24시간 자동 갱신이 막히고,
+        # 덮어쓰기 설치에서 이미 받아 둔 최신 목록을 지운다.
+        Remove-Item -Path "release_dist/data/*" -Include Filters*.txt, Items*.txt, Static*.txt -Force -ErrorAction SilentlyContinue
+        foreach ($name in "Filters", "Items", "Static") { foreach ($lang in "KO", "EN") {
+            if (-not (Test-Path "release_dist/data/default/$name$lang.txt")) { throw "기본 데이터가 없습니다: $name$lang" }
+        } }
 
         # ZIP 압축 파일 생성
         Compress-Archive -Path release_dist/* -DestinationPath Poe2TradeSearch.zip

@@ -103,6 +103,8 @@
     <Compile Include="Core\Json.cs" />
     <Compile Include="Core\LapsedTime.cs" />
     <Compile Include="Core\LeagueName.cs" />
+    <Compile Include="Core\PriceSearch.cs" />
+    <Compile Include="Core\StatData.cs" />
     <Compile Include="Core\StatMatcher.cs" />
     <Compile Include="Core\StatTables.cs" />
     <Compile Include="Core\Theme.cs" />
@@ -204,6 +206,9 @@
     <!-- 0.5.22 (2026-12-30): 거래소 옵션 목록 자동 갱신 수정 -->
     <PostBuildEvent>
 xcopy /Y "$(ProjectDir)_POE_Data\Parser.txt" "$(TargetDir)data\"
+xcopy /Y /I "$(ProjectDir)_POE_Data\Filters*.txt" "$(TargetDir)data\default\"
+xcopy /Y /I "$(ProjectDir)_POE_Data\Items*.txt" "$(TargetDir)data\default\"
+xcopy /Y /I "$(ProjectDir)_POE_Data\Static*.txt" "$(TargetDir)data\default\"
 if exist "$(TargetDir)data\Config.txt" del "$(TargetDir)data\Config.txt"
     </PostBuildEvent>
   </PropertyGroup>

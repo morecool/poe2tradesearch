@@ -284,14 +284,30 @@ namespace Poe2TradeSearch
             return true;
         }
 
-        // 파일이 없거나 깨져 있으면 거래소에서 새로 받아 읽는다.
+        // 파일이 없거나 깨져 있으면 함께 배포한 기본 데이터로 바로 시작한다. 최신 목록은 RefreshDataIfStale이 뒤에서 받는다.
+        // 기본 데이터도 없으면 거래소에서 받을 때까지 기다린다.
         private PoeData[] LoadDataPair(string path, string prefix, Func<string, bool> download)
         {
             PoeData[] data = TryReadDataPair(path, prefix);
+            if (data == null)
+            {
+                data = TryReadDataPair(path + "default\\", prefix);
+                if (data != null) MarkDataStale(path, prefix);
+            }
             if (data == null && download(path)) data = TryReadDataPair(path, prefix);
             if (data == null)
                 throw new InvalidDataException("거래소 데이터(" + prefix + ")를 준비하지 못했습니다.\n네트워크 연결과 data 폴더의 쓰기 권한을 확인해주세요.");
             return data;
+        }
+
+        // 깨진 파일이 방금 받은 것이면 갱신 대상에서 빠지므로 오래된 것으로 표시한다.
+        private static void MarkDataStale(string path, string prefix)
+        {
+            foreach (string file in new[] { path + prefix + "KO.txt", path + prefix + "EN.txt" })
+            {
+                try { if (File.Exists(file)) File.SetLastWriteTimeUtc(file, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc)); }
+                catch (Exception ex) { AppLog.Write("[LOADDATA] " + prefix + " 표시 실패: " + ex.Message + "\r\n"); }
+            }
         }
 
         private PoeData[] TryReadDataPair(string path, string prefix)

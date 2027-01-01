@@ -283,9 +283,16 @@ namespace Poe2TradeSearch
                 }
 
                 string tradeUrl = RS.TradeUrl[RS.ServerLang] + RS.ServerType;
+                string apiUrl = RS.TradeApi[RS.ServerLang] + RS.ServerType;
+                string pageId = mPriceCache.FindPageId(apiUrl, sEntity, DateTime.UtcNow);
                 if (mConfigData.Options.ServerRedirect || sEntity == mComplexQuery)
                 {
                     if (!OpenBrowser(TradeQuery.BrowserUrl(tradeUrl, sEntity))) return;
+                }
+                else if (pageId != null)
+                {
+                    // 방금 시세를 찾은 조건이면 그 결과 페이지를 연다. 같은 검색을 한 번 더 보내지 않는다.
+                    if (!OpenBrowser(tradeUrl + "/" + pageId)) return;
                 }
                 else
                 {
@@ -311,7 +318,7 @@ namespace Poe2TradeSearch
                     {
                         request_result = await System.Threading.Tasks.Task.Run(() =>
                         {
-                            string response = SendHTTP(sEntity, RS.TradeApi[RS.ServerLang] + RS.ServerType, mConfigData.Options.ServerTimeout, out error);
+                            string response = SendHTTP(sEntity, apiUrl, mConfigData.Options.ServerTimeout, out error);
                             if (!string.IsNullOrEmpty(response))
                             {
                                 try
@@ -359,6 +366,7 @@ namespace Poe2TradeSearch
                         ForegroundMessage("거래소 응답을 읽지 못했습니다. 다시 시도해주세요.", "검색 실패", MessageBoxButton.OK, MessageBoxImage.Information);
                         return;
                     }
+                    mPriceCache.Add(new PriceSearch { Url = apiUrl, Query = sEntity, Id = searchId, SearchedAt = DateTime.UtcNow });
                     if (!OpenBrowser(tradeUrl + "/" + searchId)) return;
 
                     // 기다리는 사이 다른 아이템을 복사했으면 그 시세 창은 닫지 않는다.
@@ -492,37 +500,10 @@ namespace Poe2TradeSearch
 
         private void TkPrice_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            string[] exchange = null;
+            // 화폐 시세는 ninja 캐시에서 자동으로 표시하므로 새로 찾을 것이 없다.
+            if (bdExchange.Visibility == Visibility.Visible && cbOrbs.SelectedIndex >= 0) return;
 
-            if (bdExchange.Visibility == Visibility.Visible && cbOrbs.SelectedIndex >= 0)
-            {
-                return; // 화폐 시세는 ninja 캐시에서 자동 표시, 클릭 새로고침 불필요
-                exchange = new string[2];
-
-                if (mItemBaseName == null)
-                {
-                    SetPriceStatus("아이템을 먼저 복사해주세요.");
-                    return;
-                }
-
-                ParserDictionary exchange_item1 = (!string.IsNullOrEmpty(mItemBaseName.NameKR) ? GetExchangeItem(0, mItemBaseName.NameKR) : null)
-                                                  ?? GetExchangeItem(0, mItemBaseName.TypeKR);
-                ParserDictionary exchange_item2 = GetExchangeItem(0, (string)cbOrbs.SelectedValue);
-
-                if (exchange_item1 == null || exchange_item2 == null)
-                {
-                    liPrice.Items.Clear();
-                    tkPriceCount.Text = "";
-                    SetPriceStatus("선택한 교환 아이템 코드가 잘못되었습니다.");
-                    cbPriceListTotal.Text = "0/0 검색";
-                    return;
-                }
-
-                exchange[0] = exchange_item1.Id;
-                exchange[1] = exchange_item2.Id;
-            }
-
-            UpdatePriceThreadWorker(exchange != null ? null : GetItemOptions(), exchange);
+            UpdatePriceThreadWorker(GetItemOptions(), null, false); // 직접 누르면 항상 새로 찾는다
         }
 
         private void tkPriceInfo_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
