@@ -9,9 +9,9 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ("ui-shot-" + [Guid]::NewGuid())
 New-Item -ItemType Directory -Force "$work\data", $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 Copy-Item "$App\Poe2TradeSearch.exe*" $work
-Copy-Item "$root\_POE_Data\Parser.txt", "$root\_POE_Data\FiltersKO.txt", "$root\_POE_Data\FiltersEN.txt" "$work\data"
+Copy-Item "$root\_POE_Data\Parser.txt", "$root\_POE_Data\AutoCheck.txt", "$root\_POE_Data\FiltersKO.txt", "$root\_POE_Data\FiltersEN.txt" "$work\data"
 $utf8 = New-Object Text.UTF8Encoding($false)
-$items = '{"upddate":"test","result":[{"id":"weapon","label":"weapon","entries":[{"type":"지휘관 검"}]},{"id":"accessory","label":"accessory","entries":[{"type":"루비 반지"}]},{"id":"currency","label":"currency","entries":[{"type":"신성한 오브"}]}]}'
+$items = '{"upddate":"test","result":[{"id":"weapon","label":"weapon","entries":[{"type":"지휘관 검"}]},{"id":"accessory","label":"accessory","entries":[{"type":"루비 반지"}]},{"id":"armour","label":"armour","entries":[{"type":"속박된 샌들"}]},{"id":"currency","label":"currency","entries":[{"type":"신성한 오브"}]}]}'
 foreach ($name in "ItemsKO", "ItemsEN", "StaticKO", "StaticEN") { [IO.File]::WriteAllText("$work\data\$name.txt", $items, $utf8) }
 
 $flags = [Reflection.BindingFlags]"Instance,Static,Public,NonPublic"
@@ -97,6 +97,38 @@ Call "SetSearchButtonText" @($true) | Out-Null
 Price $prices 55 "최저가 2 엑잘 ~ 5 카오스`n많은 가격 5 엑잘(3개)"
 Save "1-rare"
 if ($win.FindName("tbReqLvMax").Text -ne "55" -or $win.FindName("ckReqLv").IsChecked) { throw "착용 레벨이 잘못 채워졌습니다" }
+
+# 접두어·접미어 묶음과 색 막대
+$boots = @"
+아이템 종류: 장화
+아이템 희귀도: 희귀
+야수의 발굽
+속박된 샌들
+--------
+에너지 보호막: 225 (augmented)
+--------
+요구 사항: 레벨 65, 지능 86
+--------
+아이템 레벨: 82
+--------
+{ 고정 속성 부여 }
+힘 +20(15-20)
+--------
+{ 접미어 속성 부여 "가" (등급: 2) }
+화염 저항 +37(36-40)%
+{ 접두어 속성 부여 "나" (등급: 4) }
+에너지 보호막 66(56-67)% 증가
+{ 접미어 속성 부여 "다" (등급: 5) }
+번개 저항 +22(21-25)%
+{ 접두어 속성 부여 "라" (등급: 1) }
+이동 속도 35% 증가
+{ 접두어 속성 부여 "마" (등급: 1) }
+생명력 최대치 +143(135-149)
+"@
+Call "ItemTextParser" @($boots, $false) | Out-Null
+Price $prices 55 "최저가 2 엑잘 ~ 5 카오스`n많은 가격 5 엑잘(3개)"
+Save "7-affixes"
+Call "ItemTextParser" @($sword, $false) | Out-Null
 
 Call "SetPriceStatus" @("조건이 너무 많습니다. 옵션을 줄이거나`n거래소에서 찾기를 누르세요") | Out-Null
 $win.FindName("tkPriceCount").Text = ""

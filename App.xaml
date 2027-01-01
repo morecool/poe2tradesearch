@@ -21,7 +21,9 @@
         <SolidColorBrush x:Key="AppAccentText" Color="#241C08"/>
         <SolidColorBrush x:Key="AppPrice" Color="#FFE38A"/>
         <SolidColorBrush x:Key="AppDanger" Color="#FF8F7A"/>
-        <SolidColorBrush x:Key="AppImplicit" Color="#7F9BFF"/>
+        <SolidColorBrush x:Key="AppImplicit" Color="#9A9087"/>
+        <SolidColorBrush x:Key="AppPrefix" Color="#E5484D"/>
+        <SolidColorBrush x:Key="AppSuffix" Color="#4C8DFF"/>
 
         <Style  TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource AppButton}"/>

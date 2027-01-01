@@ -10,7 +10,7 @@
   <ItemGroup>
     <Compile Include="..\Core\**\*.cs" LinkBase="Core" />
     <None Update="Data\**" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\_POE_Data\Filters*.txt;..\_POE_Data\Items*.txt;..\_POE_Data\Static*.txt" LinkBase="DefaultData" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\_POE_Data\Filters*.txt;..\_POE_Data\Items*.txt;..\_POE_Data\Static*.txt;..\_POE_Data\AutoCheck.txt" LinkBase="DefaultData" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

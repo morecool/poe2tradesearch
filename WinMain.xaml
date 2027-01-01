@@ -85,6 +85,7 @@
                                 <ColumnDefinition Width="24"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/>
                                 <ColumnDefinition Width="28"/><ColumnDefinition Width="54"/><ColumnDefinition Width="48"/>
                             </Grid.ColumnDefinitions>
+                            <Border Name="tbOpt0_B" Width="4" HorizontalAlignment="Left" Margin="-10,-1,0,0" Visibility="Collapsed"/>
                             <CheckBox Name="tbOpt0_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt0" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt0" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt0_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
@@ -100,6 +101,7 @@
                                 <ColumnDefinition Width="24"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/>
                                 <ColumnDefinition Width="28"/><ColumnDefinition Width="54"/><ColumnDefinition Width="48"/>
                             </Grid.ColumnDefinitions>
+                            <Border Name="tbOpt1_B" Width="4" HorizontalAlignment="Left" Margin="-10,-1,0,0" Visibility="Collapsed"/>
                             <CheckBox Name="tbOpt1_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt1" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt1" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt1_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
@@ -115,6 +117,7 @@
                                 <ColumnDefinition Width="24"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/>
                                 <ColumnDefinition Width="28"/><ColumnDefinition Width="54"/><ColumnDefinition Width="48"/>
                             </Grid.ColumnDefinitions>
+                            <Border Name="tbOpt2_B" Width="4" HorizontalAlignment="Left" Margin="-10,-1,0,0" Visibility="Collapsed"/>
                             <CheckBox Name="tbOpt2_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt2" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt2" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt2_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
@@ -130,6 +133,7 @@
                                 <ColumnDefinition Width="24"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/>
                                 <ColumnDefinition Width="28"/><ColumnDefinition Width="54"/><ColumnDefinition Width="48"/>
                             </Grid.ColumnDefinitions>
+                            <Border Name="tbOpt3_B" Width="4" HorizontalAlignment="Left" Margin="-10,-1,0,0" Visibility="Collapsed"/>
                             <CheckBox Name="tbOpt3_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt3" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt3" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt3_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
@@ -145,6 +149,7 @@
                                 <ColumnDefinition Width="24"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/>
                                 <ColumnDefinition Width="28"/><ColumnDefinition Width="54"/><ColumnDefinition Width="48"/>
                             </Grid.ColumnDefinitions>
+                            <Border Name="tbOpt4_B" Width="4" HorizontalAlignment="Left" Margin="-10,-1,0,0" Visibility="Collapsed"/>
                             <CheckBox Name="tbOpt4_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt4" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt4" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt4_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
@@ -160,6 +165,7 @@
                                 <ColumnDefinition Width="24"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/>
                                 <ColumnDefinition Width="28"/><ColumnDefinition Width="54"/><ColumnDefinition Width="48"/>
                             </Grid.ColumnDefinitions>
+                            <Border Name="tbOpt5_B" Width="4" HorizontalAlignment="Left" Margin="-10,-1,0,0" Visibility="Collapsed"/>
                             <CheckBox Name="tbOpt5_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt5" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt5" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt5_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
@@ -175,6 +181,7 @@
                                 <ColumnDefinition Width="24"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/>
                                 <ColumnDefinition Width="28"/><ColumnDefinition Width="54"/><ColumnDefinition Width="48"/>
                             </Grid.ColumnDefinitions>
+                            <Border Name="tbOpt6_B" Width="4" HorizontalAlignment="Left" Margin="-10,-1,0,0" Visibility="Collapsed"/>
                             <CheckBox Name="tbOpt6_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt6" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt6" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt6_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
@@ -190,6 +197,7 @@
                                 <ColumnDefinition Width="24"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/>
                                 <ColumnDefinition Width="28"/><ColumnDefinition Width="54"/><ColumnDefinition Width="48"/>
                             </Grid.ColumnDefinitions>
+                            <Border Name="tbOpt7_B" Width="4" HorizontalAlignment="Left" Margin="-10,-1,0,0" Visibility="Collapsed"/>
                             <CheckBox Name="tbOpt7_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt7" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt7" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt7_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
@@ -205,6 +213,7 @@
                                 <ColumnDefinition Width="24"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/>
                                 <ColumnDefinition Width="28"/><ColumnDefinition Width="54"/><ColumnDefinition Width="48"/>
                             </Grid.ColumnDefinitions>
+                            <Border Name="tbOpt8_B" Width="4" HorizontalAlignment="Left" Margin="-10,-1,0,0" Visibility="Collapsed"/>
                             <CheckBox Name="tbOpt8_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt8" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt8" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt8_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
@@ -220,6 +229,7 @@
                                 <ColumnDefinition Width="24"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/>
                                 <ColumnDefinition Width="28"/><ColumnDefinition Width="54"/><ColumnDefinition Width="48"/>
                             </Grid.ColumnDefinitions>
+                            <Border Name="tbOpt9_B" Width="4" HorizontalAlignment="Left" Margin="-10,-1,0,0" Visibility="Collapsed"/>
                             <CheckBox Name="tbOpt9_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt9" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt9" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt9_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>

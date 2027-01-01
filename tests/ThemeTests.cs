@@ -48,6 +48,9 @@ namespace Poe2TradeSearch.Tests
                 Assert.True(Contrast(colors[key], colors["AppBackground"]) >= 4.5, key + " " + Contrast(colors[key], colors["AppBackground"]));
             foreach (string key in new[] { "AppText", "AppSubText", "AppPrice", "AppTextBoxText", "AppDanger" })
                 Assert.True(Contrast(colors[key], colors["AppPanel"]) >= 4.5, key);
+            // 접두어·접미어 막대는 글자가 아니므로 3:1이면 된다.
+            foreach (string key in new[] { "AppPrefix", "AppSuffix", "AppImplicit" })
+                Assert.True(Contrast(colors[key], colors["AppBackground"]) >= 3, key + " " + Contrast(colors[key], colors["AppBackground"]));
             Assert.True(Contrast(colors["AppAccentText"], colors["AppAccent"]) >= 4.5);
             Assert.True(Contrast(colors["AppText"], colors["AppButton"]) >= 4.5);
         }

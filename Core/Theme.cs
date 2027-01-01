@@ -28,14 +28,16 @@ namespace Poe2TradeSearch
                     { "AppBackground", "#231D19" }, { "AppPanel", "#15110F" }, { "AppButton", "#3A312A" }, { "AppButtonHover", "#4A3F36" },
                     { "AppBorder", "#5A4D40" }, { "AppLine", "#3A312A" }, { "AppText", "#EFE6D6" }, { "AppSubText", "#B9AB97" }, { "AppDimText", "#A3978A" },
                     { "AppTextBoxText", "#EFE6D6" }, { "AppOptionText", "#A9BAFF" }, { "AppAccent", "#E3C565" }, { "AppAccentText", "#241C08" },
-                    { "AppPrice", "#FFE38A" }, { "AppDanger", "#FF8F7A" }, { "AppImplicit", "#7F9BFF" }
+                    { "AppPrice", "#FFE38A" }, { "AppDanger", "#FF8F7A" }, { "AppImplicit", "#9A9087" },
+                    { "AppPrefix", "#E5484D" }, { "AppSuffix", "#4C8DFF" }
                 }
                 : new Dictionary<string, string>
                 {
                     { "AppBackground", "#F4F1EC" }, { "AppPanel", "#FFFFFF" }, { "AppButton", "#E2DCD2" }, { "AppButtonHover", "#D3CBBE" },
                     { "AppBorder", "#A89C8B" }, { "AppLine", "#CFC6B8" }, { "AppText", "#1E1712" }, { "AppSubText", "#3F362D" }, { "AppDimText", "#4A4036" },
                     { "AppTextBoxText", "#1E1712" }, { "AppOptionText", "#1C2F8A" }, { "AppAccent", "#6E4E00" }, { "AppAccentText", "#FFFFFF" },
-                    { "AppPrice", "#5E4200" }, { "AppDanger", "#9B1C15" }, { "AppImplicit", "#1C2F8A" }
+                    { "AppPrice", "#5E4200" }, { "AppDanger", "#9B1C15" }, { "AppImplicit", "#7A7067" },
+                    { "AppPrefix", "#C4262E" }, { "AppSuffix", "#1F5FD0" }
                 };
 
             if (!isDefault) colors["AppBackground"] = backgroundHex;

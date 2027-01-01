@@ -23,6 +23,7 @@ namespace Poe2TradeSearch
         public string TextColor { get; private set; }
         internal WinMain.CustomCommand[] CustomCommands { get; private set; }
         public string BrowserId { get; private set; }
+        public int AutoCheckMode { get; private set; }
 
         private int _pendingKeycode = 0;
         private bool _capturing = false;
@@ -36,7 +37,7 @@ namespace Poe2TradeSearch
             ("F9",  120), ("F10", 121), ("F11", 122), ("F12", 123),
         };
 
-        internal WinSetting(bool useAutoClip, int currentKeycode, bool currentCtrl, int hideDelay, string currentLeague, int tradeServer, bool useCtrlWheel, double uiScale, bool gamePadEnabled, string gamePadButton, int hideoutKeycode, int remainingKeycode, string backgroundColor, string textColor, WinMain.CustomCommand[] customCommands, string browserId)
+        internal WinSetting(bool useAutoClip, int currentKeycode, bool currentCtrl, int hideDelay, string currentLeague, int tradeServer, bool useCtrlWheel, double uiScale, bool gamePadEnabled, string gamePadButton, int hideoutKeycode, int remainingKeycode, string backgroundColor, string textColor, WinMain.CustomCommand[] customCommands, string browserId, int autoCheckMode)
         {
             InitializeComponent();
             UseAutoClip = useAutoClip;
@@ -55,6 +56,7 @@ namespace Poe2TradeSearch
             TextColor = Theme.IsDefaultText(textColor) ? "" : textColor;
             CustomCommands = NormalizeCustomCommands(customCommands);
             BrowserId = browserId ?? "";
+            AutoCheckMode = autoCheckMode;
         }
 
         private WinMain.CustomCommand[] NormalizeCustomCommands(WinMain.CustomCommand[] src)
@@ -87,6 +89,7 @@ namespace Poe2TradeSearch
             ckAutoHide.IsChecked = HideDelay > 0;
             tbHideDelay.Text = (HideDelay > 0 ? HideDelay : 5).ToString();
             ckUseCtrlWheel.IsChecked = UseCtrlWheel;
+            cbAutoCheckMode.SelectedIndex = AutoCheckMode >= 0 && AutoCheckMode < cbAutoCheckMode.Items.Count ? AutoCheckMode : 0;
 
             cbTradeServer.SelectedIndex = TradeServer;
             PopulateLeagueCombo(TradeServer, League);
@@ -378,6 +381,7 @@ namespace Poe2TradeSearch
             League = (leagueItem?.Tag?.ToString()) ?? (leagueItem?.Content?.ToString()) ?? RS.DefaultLeague;
             TradeServer = cbTradeServer.SelectedIndex == 1 ? 1 : 0;
             UseCtrlWheel = ckUseCtrlWheel.IsChecked == true;
+            AutoCheckMode = cbAutoCheckMode.SelectedIndex;
 
             // 글자 크기(UI 배율): 선택 항목 Tag 파싱(실패 시 1.0)
             if ((cbUiScale.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag is object scaleTag

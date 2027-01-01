@@ -94,8 +94,21 @@ namespace Poe2TradeSearch
                 ((TextBlock)this.FindName("tbOpt" + i + "_T")).Text = ""; // 등급 컬럼 초기화
                 ((CheckBox)this.FindName("tbOpt" + i + "_3")).IsChecked = false;
                 ((CheckBox)this.FindName("tbOpt" + i + "_3")).Visibility = Visibility.Hidden;
+                ((FrameworkElement)this.FindName("tbOpt" + i + "_T")).ToolTip = null;
                 SetFilterObjectColor(i, null);
+                ShowOptionBar(i, OptionKind.Other);
             }
+        }
+
+        // 옵션 줄 맨 앞의 색 막대. 공식 거래소처럼 접두어는 빨강, 접미어는 파랑이다.
+        private void ShowOptionBar(int index, OptionKind kind, string tip = null)
+        {
+            Border bar = (Border)this.FindName("tbOpt" + index + "_B");
+            string color = kind == OptionKind.Prefix ? "AppPrefix" : kind == OptionKind.Suffix ? "AppSuffix" : kind == OptionKind.Implicit ? "AppImplicit" : null;
+            bar.Visibility = color == null ? Visibility.Collapsed : Visibility.Visible;
+            if (color == null) return;
+            bar.SetResourceReference(Border.BackgroundProperty, color);
+            bar.ToolTip = tip ?? (kind == OptionKind.Prefix ? "접두어" : kind == OptionKind.Suffix ? "접미어" : "고정");
         }
 
         // resourceKey = 테마 색 이름 (App.xaml). null이면 기본 테두리로 되돌린다.
@@ -514,9 +527,10 @@ namespace Poe2TradeSearch
 
         /// <summary>
         /// 같은 stat이 여러 줄이면(예: 정확도 218 + 60) 거래소에는 합계(278)로 저장된다.
-        /// 정확히 검색에서는 체크하지 않은 줄까지 더해 한 조건으로 만든다.
+        /// 비고정(explicit) 조건은 분열·훼손·제작까지 더한 값과 비교된다(2027-01-01 실측).
+        /// 정확히 검색에서는 체크하지 않은 줄까지, 평소에는 체크한 줄끼리만 더해 한 조건으로 만든다.
         /// </summary>
-        private static void MergeSameStats(List<Itemfilter> filters)
+        private static void MergeSameStats(List<Itemfilter> filters, bool includeUnchecked)
         {
             for (int i = 0; i < filters.Count; i++)
             {
@@ -526,12 +540,97 @@ namespace Poe2TradeSearch
                 for (int j = 0; j < filters.Count; j++)
                 {
                     Itemfilter other = filters[j];
-                    if (i == j || other.id != target.id || other.min == 99999) continue;
+                    if (i == j || other.id != target.id || other.min == 99999 || (other.disabled && !includeUnchecked)) continue;
                     target.min += other.min;
                     if (target.max != 99999) target.max = other.max == 99999 ? 99999 : target.max + other.max;
                     other.disabled = true;
                     other.min = other.max = 99999; // 다시 더해지지 않게
                 }
+            }
+        }
+
+        // 복사한 글에서 읽은 옵션 한 줄. 순서를 정한 뒤 화면에 채운다.
+        private sealed class ParsedRow
+        {
+            internal OptionRow Option;
+            internal Itemfilter Filter;
+            internal StatMatch Match;          // 아이템 옵션
+            internal bool IsCrafted;
+            internal string StatId, StatLabel; // 옵션이 아닌 줄(DPS, 경로석 속성, 빈 칸)의 조건
+            internal OptionKind BarKind = OptionKind.Other; // 빈 접두어·접미어 줄의 막대 색
+            internal int Index = -1;           // 화면의 몇 번째 줄인지. 자리가 없어 빠졌으면 -1
+        }
+
+        private void FillOptionRow(ParsedRow row, bool useCraftedType)
+        {
+            // FindName은 WPF 네임스코프를 매번 뒤지는 비싼 호출 → 컨트롤별 1회만 찾아 재사용. (docs/ctrlc-freeze-parsing-perf.md)
+            string name = "tbOpt" + row.Index;
+            ComboBox cbOpt = (ComboBox)this.FindName("cbOpt" + row.Index);
+            Itemfilter filter = row.Filter;
+            StatMatch match = row.Match;
+
+            ((TextBox)this.FindName(name)).Text = filter.text;
+            ((TextBox)this.FindName(name + "_0")).Text = filter.min == 99999 ? "" : filter.min.ToString();
+            ((TextBox)this.FindName(name + "_1")).Text = filter.max == 99999 ? "" : filter.max.ToString();
+
+            if (match == null)
+            {
+                cbOpt.Items.Add(new FilterEntrie(row.StatId, row.StatLabel));
+                cbOpt.SelectedIndex = 0;
+                ((CheckBox)this.FindName(name + "_2")).IsChecked = !filter.disabled;
+                ShowOptionBar(row.Index, row.BarKind);
+                return;
+            }
+
+            foreach (FilterEntrie candidate in match.Candidates) cbOpt.Items.Add(candidate);
+
+            cbOpt.SelectedValue = RS.lFilterType["crafted"];
+            if (!(row.IsCrafted && useCraftedType && cbOpt.SelectedIndex > -1))
+            {
+                cbOpt.SelectedValue = RS.lFilterType["pseudo"];
+                if (cbOpt.SelectedIndex == -1 && cbOpt.Items.Count > 0)
+                {
+                    string[] id_split = ((FilterEntrie)cbOpt.Items[0]).ID.Split('.');
+                    if (id_split.Length == 2 && RS.lPseudo.ContainsKey(id_split[1]))
+                        cbOpt.Items.Add(new FilterEntrie("pseudo." + RS.lPseudo[id_split[1]], RS.lFilterType["pseudo"]));
+                }
+
+                int selidx = cbOpt.Items.Count == 1 ? 0 : -1;
+                // 인첸트, 제작은 다른 곳에서 다시 체크함
+                string[] tmps = { !match.HasLocal && mConfigData.Options.AutoSelectPseudo ? "pseudo" : "explicit", "explicit", "fractured" };
+                foreach (string tmp in tmps)
+                {
+                    cbOpt.SelectedValue = RS.lFilterType[tmp];
+                    if (cbOpt.SelectedIndex > -1)
+                    {
+                        selidx = cbOpt.SelectedIndex;
+                        break;
+                    }
+                }
+                cbOpt.SelectedIndex = selidx;
+            }
+
+            CheckBox chkRes = (CheckBox)this.FindName(name + "_3");
+            chkRes.Visibility = match.IsResistance ? Visibility.Visible : Visibility.Hidden;
+            if (match.IsResistance && mConfigData.Options.AutoCheckTotalres) chkRes.IsChecked = true;
+
+            // 등급(Tier) 표시: 체크박스(_2) 오른쪽 별도 컬럼 TextBlock(_T)에.
+            TextBlock tkTier = (TextBlock)this.FindName(name + "_T");
+            tkTier.Text = row.Option.Tier > 0 ? "T" + row.Option.Tier : "";
+            if (row.Option.TierCount > 0) tkTier.ToolTip = "전체 " + row.Option.TierCount + "등급 중 " + row.Option.Tier + "등급 (1등급이 최고)";
+
+            ShowOptionBar(row.Index, row.Option.Kind, filter.id == "enchant" ? "인챈트" : null);
+        }
+
+        private void SetPickChecked(List<ParsedRow> rows, AutoCheckPick pick, bool value)
+        {
+            foreach (ParsedRow row in rows)
+            {
+                if (row.Index < 0 || !pick.Rows.Contains(row.Option)) continue;
+                ((CheckBox)this.FindName("tbOpt" + row.Index + "_2")).IsChecked = value;
+                row.Filter.disabled = !value;
+                // 저항이 여러 줄이면 합계 하나로 찾아야 조건 하나로 센다.
+                if (pick.IsResistance && pick.Rows.Count > 1) ((CheckBox)this.FindName("tbOpt" + row.Index + "_3")).IsChecked = value;
             }
         }
 
@@ -605,13 +704,19 @@ namespace Poe2TradeSearch
 
                     item_rarity = rarity != null ? rarity.Text[0] : item_rarity;
 
-                    int k = 0, baki = 0;
                     string currentTier = "";
+                    OptionKind currentAffix = OptionKind.Other; // 현재 { } 헤더의 접두어/접미어
+                    string currentModText = "";                 // 현재 { } 헤더에 딸린 모든 줄
                     bool is_prophecy = false;
                     int prefixCount = 0, suffixCount = 0;
                     string currentSectionType = "explicit"; // 현재 { } 헤더 기반 섹션 타입
 
-                    List<Itemfilter> itemfilters = new List<Itemfilter>();
+                    List<Itemfilter> itemfilters = new List<Itemfilter>();          // 화면의 줄과 번호가 같다
+                    List<ParsedRow> parsedRows = new List<ParsedRow>();
+                    List<AutoCheckPick> autoPicks = new List<AutoCheckPick>();      // 자동으로 체크한 조건 (중요한 순서)
+
+                    // 등급과 드문 정도를 아는 마법·희귀 장비만 중요도 순서로 고른다. 나머지는 예전처럼 정해진 옵션을 모두 체크한다.
+                    AutoCheckMode checkMode = (AutoCheckMode)mConfigData.Options.AutoCheckMode;
                     List<KeyValuePair<string, double>> waystoneProps = new List<KeyValuePair<string, double>>(); // (클립보드 라벨, 값)
 
                     Dictionary<string, string> lItemOption = new Dictionary<string, string>()
@@ -632,6 +737,8 @@ namespace Poe2TradeSearch
                     for (int i = 1; i < asData.Length; i++)
                     {
                         currentTier = ""; // Reset tier for each section
+                        currentAffix = OptionKind.Other;
+                        currentModText = "";
                         asOpt = asData[i].Trim().Split(new string[] { "\r\n", "\n" }, StringSplitOptions.None);
 
                         // POE2: 같은 섹션에 메타정보+옵션이 함께 있을 수 있으므로 먼저 전체 스캔
@@ -672,6 +779,11 @@ namespace Poe2TradeSearch
                                 if (hdr == "{ 향상 }") currentSectionType = "enchant";
                                 else if (hdr.StartsWith("{ 고정 속성 부여")) currentSectionType = "implicit";
                                 else currentSectionType = "explicit"; // 고유/접두어/접미어 등 나머지는 모두 explicit
+
+                                currentAffix = AutoCheck.AffixOf(hdr);
+                                currentModText = "";
+                                for (int n = j + 1; n < asOpt.Length && !asOpt[n].Trim().StartsWith("{"); n++)
+                                    if (asOpt[n].Trim() != "" && !asOpt[n].Trim().StartsWith("(")) currentModText += (currentModText == "" ? "" : "\n") + asOpt[n].Trim();
 
                                 // Extract tier if present (e.g. "(등급: 6)" or "(Tier: 6)")
                                 Match mTier = Regex.Match(hdr, @"\((?:등급|Tier):\s*(\d+)\)", RegexOptions.IgnoreCase);
@@ -751,89 +863,23 @@ namespace Poe2TradeSearch
                             {
                                 if (!is_prophecy && PS.ProphecyItem?.Text != null && asTmp[0].IndexOf(PS.ProphecyItem.Text[z]) == 0)
                                     is_prophecy = true;
-                                else if (lItemOption[PS.ItemLevel.Text[z]] != "" && k < 10)
+                                else if (lItemOption[PS.ItemLevel.Text[z]] != "")
                                 {
-                                    bool crafted = optLine.IndexOf("(crafted)") > -1;
-
                                     bool isQuiver = item_category == "화살통" || item_category == "Quiver"
                                                     || item_type.EndsWith("화살통") || item_type.EndsWith("Quiver");
                                     StatMatch match = mStatMatchers[z]?.Find(optLine, cate_ids[0], isQuiver);
                                     if (match != null)
                                     {
-                                        // FindName은 WPF 네임스코프를 매번 뒤지는 비싼 호출 → mod마다 컨트롤별 1회만 찾아 재사용.
-                                        // (이전엔 cbOpt를 15회+ 호출해 옵션 많은 레어템에서 ~800ms 소요. docs/ctrlc-freeze-parsing-perf.md)
-                                        ComboBox cbOpt = (ComboBox)this.FindName("cbOpt" + k);
-                                        CheckBox chkRes = (CheckBox)this.FindName("tbOpt" + k + "_3");
-
-                                        foreach (FilterEntrie candidate in match.Candidates)
-                                            cbOpt.Items.Add(candidate);
-
-                                        cbOpt.SelectedValue = RS.lFilterType["crafted"];
-                                        int selidx = cbOpt.SelectedIndex;
-
-                                        if (crafted && selidx > -1)
+                                        bool isFixed = currentSectionType != "explicit";
+                                        int tier;
+                                        int.TryParse(currentTier.TrimStart('T'), out tier);
+                                        parsedRows.Add(new ParsedRow
                                         {
-                                            SetFilterObjectColor(k, "AppImplicit");
-                                            cbOpt.SelectedIndex = selidx;
-                                        }
-                                        else
-                                        {
-                                            cbOpt.SelectedValue = RS.lFilterType["pseudo"];
-                                            selidx = cbOpt.SelectedIndex;
-
-                                            if (selidx == -1 && cbOpt.Items.Count > 0)
-                                            {
-                                                FilterEntrie filterEntrie = (FilterEntrie)cbOpt.Items[0];
-                                                string[] id_split = filterEntrie.ID.Split('.');
-                                                if (id_split.Length == 2 && RS.lPseudo.ContainsKey(id_split[1]))
-                                                {
-                                                    cbOpt.Items.Add(new FilterEntrie("pseudo." + RS.lPseudo[id_split[1]], RS.lFilterType["pseudo"]));
-                                                }
-                                            }
-
-                                            selidx = cbOpt.Items.Count == 1 ? 0 : -1;
-
-                                            // 인첸트, 제작은 다른 곳에서 다시 체크함
-                                            string[] tmps = { !match.HasLocal && mConfigData.Options.AutoSelectPseudo ? "pseudo" : "explicit", "explicit", "fractured" };
-                                            foreach (string tmp in tmps)
-                                            {
-                                                cbOpt.SelectedValue = RS.lFilterType[tmp];
-                                                if (cbOpt.SelectedIndex > -1)
-                                                {
-                                                    selidx = cbOpt.SelectedIndex;
-                                                    break;
-                                                }
-                                            }
-
-                                            cbOpt.SelectedIndex = selidx;
-                                        }
-
-                                        if (i != baki)
-                                        {
-                                            baki = i;
-                                        }
-                                        ((TextBox)this.FindName("tbOpt" + k)).Text = match.Entry.Text;
-                                        chkRes.Visibility = match.IsResistance ? Visibility.Visible : Visibility.Hidden;
-                                        if (chkRes.Visibility == Visibility.Visible && mConfigData.Options.AutoCheckTotalres)
-                                            chkRes.IsChecked = true;
-
-                                        ((TextBox)this.FindName("tbOpt" + k + "_0")).Text = match.Min == 99999 ? "" : match.Min.ToString();
-                                        ((TextBox)this.FindName("tbOpt" + k + "_1")).Text = match.Max == 99999 ? "" : match.Max.ToString();
-                                        // 등급(Tier) 표시: 체크박스(_2) 오른쪽 별도 컬럼 TextBlock(_T)에.
-                                        ((TextBlock)this.FindName("tbOpt" + k + "_T")).Text = currentTier;
-
-                                        Itemfilter itemfilter = new Itemfilter
-                                        {
-                                            id = currentSectionType,
-                                            text = match.Entry.Text,
-                                            max = match.Max,
-                                            min = match.Min,
-                                            disabled = true
-                                        };
-
-                                        itemfilters.Add(itemfilter);
-
-                                        k++;
+                                            Option = new OptionRow { Kind = isFixed ? OptionKind.Implicit : currentAffix, Text = optLine, ModText = currentModText, Tier = tier, IsResistance = match.IsResistance },
+                                            Match = match,
+                                            IsCrafted = optLine.IndexOf("(crafted)") > -1,
+                                            Filter = new Itemfilter { id = currentSectionType, text = match.Entry.Text, max = match.Max, min = match.Min, disabled = true }
+                                        });
                                     }
                                 }
                             }
@@ -842,61 +888,36 @@ namespace Poe2TradeSearch
                     }
                     ParseModSections();
 
-                    // ── 1-1) 경로석 상단 속성 행: mod를 다 채운 뒤 남는 자리에만 ──
-                    void AddWaystonePropertyRows()
-                    {
+                    // ── 1-1) 경로석 상단 속성 행 ──
                     foreach (KeyValuePair<string, double> prop in waystoneProps)
-                    {
-                        if (k >= 10) break;
-
-                        ComboBox cbMap = (ComboBox)this.FindName("cbOpt" + k);
-                        cbMap.Items.Add(new FilterEntrie("map." + RS.lWaystoneProperty[prop.Key], "경로석"));
-                        cbMap.SelectedIndex = 0;
-                        ((TextBox)this.FindName("tbOpt" + k)).Text = prop.Key;
-                        ((TextBox)this.FindName("tbOpt" + k + "_0")).Text = prop.Value == 99999 ? "" : prop.Value.ToString();
-                        ((TextBox)this.FindName("tbOpt" + k + "_1")).Text = "";
-                        ((CheckBox)this.FindName("tbOpt" + k + "_2")).IsChecked = true;
-
-                        itemfilters.Add(new Itemfilter { id = "map", text = prop.Key, min = prop.Value, max = 99999, disabled = false });
-                        k++;
-                    }
-                    }
-                    AddWaystonePropertyRows();
+                        parsedRows.Add(new ParsedRow
+                        {
+                            Option = new OptionRow { Kind = OptionKind.Property },
+                            StatId = "map." + RS.lWaystoneProperty[prop.Key],
+                            StatLabel = "경로석",
+                            Filter = new Itemfilter { id = "map", text = prop.Key, min = prop.Value, max = 99999, disabled = false }
+                        });
 
                     // ── 2) 빈 접두어/접미어 슬롯 자동 추가 ──
-                    // 희귀/마법 아이템: 빈 접두어/접미어 슬롯 자동 추가 (지도 제외)
-                    // 희귀 장비는 최대 3개씩, 주얼은 최대 2개씩. 마법은 접두/접미 각 1개.
-                    void AddEmptyAffixSlots()
-                    {
-                    if ((rarity_id == "rare" || rarity_id == "magic") && cate_ids[0] != "map" && k < 10)
+                    // 희귀 장비는 최대 3개씩, 주얼은 최대 2개씩. 마법은 접두/접미 각 1개. 지도는 제외.
+                    if ((rarity_id == "rare" || rarity_id == "magic") && cate_ids[0] != "map")
                     {
                         int maxAffix = rarity_id == "magic" ? 1 : (cate_ids[0] == "jewel" ? 2 : 3);
-                        int emptyPrefix = Math.Max(0, maxAffix - prefixCount);
-                        int emptySuffix = Math.Max(0, maxAffix - suffixCount);
-
-                        string[] emptyStats = {
-                            "pseudo.pseudo_number_of_empty_prefix_mods",
-                            "pseudo.pseudo_number_of_empty_suffix_mods"
-                        };
-                        int[] emptyCounts = { emptyPrefix, emptySuffix };
-                        string[] emptyLabels = { "# 빈 접두어 속성 부여", "# 빈 접미어 속성 부여" };
-
-                        for (int e = 0; e < 2 && k < 10; e++)
+                        Action<int, string, string, OptionKind> addEmpty = (count, id, label, kind) =>
                         {
-                            if (emptyCounts[e] > 0)
-                            {
-                                string pseudoLabel = RS.lFilterType.ContainsKey("pseudo") ? RS.lFilterType["pseudo"] : "유사";
-                                ((ComboBox)this.FindName("cbOpt" + k)).Items.Add(new FilterEntrie(emptyStats[e], pseudoLabel));
-                                ((ComboBox)this.FindName("cbOpt" + k)).SelectedIndex = 0;
-                                ((TextBox)this.FindName("tbOpt" + k)).Text = emptyLabels[e];
-                                ((TextBox)this.FindName("tbOpt" + k + "_0")).Text = emptyCounts[e].ToString();
-                                ((TextBox)this.FindName("tbOpt" + k + "_1")).Text = "";
-                                k++;
-                            }
-                        }
+                            if (count > 0)
+                                parsedRows.Add(new ParsedRow
+                                {
+                                    Option = new OptionRow { Kind = OptionKind.Empty },
+                                    BarKind = kind,
+                                    StatId = id,
+                                    StatLabel = RS.lFilterType["pseudo"],
+                                    Filter = new Itemfilter { id = "empty", text = label, min = count, max = 99999, disabled = true }
+                                });
+                        };
+                        addEmpty(maxAffix - prefixCount, "pseudo.pseudo_number_of_empty_prefix_mods", "# 빈 접두어 속성 부여", OptionKind.Prefix);
+                        addEmpty(maxAffix - suffixCount, "pseudo.pseudo_number_of_empty_suffix_mods", "# 빈 접미어 속성 부여", OptionKind.Suffix);
                     }
-                    }
-                    AddEmptyAffixSlots();
 
                     int alt_quality = 0;
                     bool is_blight = false;
@@ -1043,6 +1064,56 @@ namespace Poe2TradeSearch
 
                     bool is_fragment = cate_ids.Length > 1 && cate_ids[1] == "fragment";
 
+                    // ── 3-1) 무기 DPS 행 (거래소 equipment_filters). 최솟값은 내림해서 자기 자신이 빠지지 않게. ──
+                    if (!is_unIdentify && !is_detail && !is_fragment && cate_ids[0] == "weapon")
+                    {
+                        WeaponDps dps = WeaponDps.Calculate(
+                                lItemOption[PS.PhysicalDamage.Text[z]], lItemOption[PS.ElementalDamage.Text[z]], lItemOption[PS.ChaosDamage.Text[z]],
+                                lItemOption[PS.AttacksPerSecond.Text[z]], item_quality,
+                                lItemOption[PS.Corrupted.Text[z]] == "_TRUE_" || lItemOption[twiceCorruptedKey] == "_TRUE_"
+                            );
+                        ShowWeaponDps(dps);
+
+                        string[] dpsIds = { WeaponDps.TotalId, WeaponDps.PhysicalId, WeaponDps.ElementalId };
+                        string[] dpsLabels = { "총 DPS", "물리 DPS", "원소 DPS" };
+                        for (int d = 0; d < dpsIds.Length; d++)
+                        {
+                            if (dps.Get(dpsIds[d]) <= 0) continue;
+                            parsedRows.Add(new ParsedRow
+                            {
+                                Option = new OptionRow { Kind = d == 0 ? OptionKind.TotalDps : OptionKind.Dps },
+                                StatId = "equip." + dpsIds[d],
+                                StatLabel = "DPS",
+                                Filter = new Itemfilter { id = "equip", text = dpsLabels[d], min = dps.GetSearchMin(dpsIds[d]), max = 99999, disabled = true }
+                            });
+                        }
+                    }
+
+                    // ── 3-2) 줄 순서를 정해 화면에 채운다: DPS → 고정 → 접두어 → 접미어 → 나머지 ──
+                    void FillOptionRows()
+                    {
+                        string checkClass;
+                        if (cate_ids[0] == "jewel") checkClass = "jewel";
+                        else if (!RS.lItemClass.TryGetValue(item_category.Replace(" ", ""), out checkClass)) checkClass = "";
+
+                        AutoCheck autoCheck = mAutoChecks[z];
+                        List<OptionRow> options = parsedRows.ConvertAll(r => r.Option);
+                        bool canRank = autoCheck != null && autoCheck.Knows(checkClass) && !is_unIdentify && (rarity_id == "rare" || rarity_id == "magic");
+                        List<AutoCheckPick> ranked = canRank ? autoCheck.Rank(options, checkClass, checkMode) : new List<AutoCheckPick>();
+                        if (!canRank) checkMode = AutoCheckMode.All;
+                        if (checkMode == AutoCheckMode.All) ranked.Clear(); // 접두어·접미어 구분과 등급 수만 쓴다
+                        autoPicks = AutoCheck.Select(ranked);
+
+                        foreach (OptionRow option in AutoCheck.Arrange(options, ranked, 10))
+                        {
+                            ParsedRow row = parsedRows.Find(r => r.Option == option);
+                            row.Index = itemfilters.Count;
+                            FillOptionRow(row, checkMode == AutoCheckMode.All);
+                            itemfilters.Add(row.Filter);
+                        }
+                    }
+                    FillOptionRows();
+
                     // ── 4) 필터 상세: 디테일 텍스트 or 자동체크/중복제거/DPS ──
                     void ApplyModFilterUi()
                     {
@@ -1066,6 +1137,7 @@ namespace Poe2TradeSearch
                         for (int i = 0; i < itemfilters.Count; i++)
                         {
                             Itemfilter ifilter = itemfilters[i];
+                            if (ifilter.id == "equip" || ifilter.id == "empty") continue;
                             bool isNonExplicit = ifilter.id == "implicit" || ifilter.id == "enchant";
                             // 서판 잔여 횟수는 항상 체크한다: 쓰던 서판의 싼 매물이 시세에 섞이지 않게.
                             bool isTabletUses = cate_ids[0] == "map" && ifilter.min != 99999
@@ -1073,7 +1145,6 @@ namespace Poe2TradeSearch
 
                             if (isNonExplicit)
                             {
-                                SetFilterObjectColor(i, "AppImplicit");
                                 ((ComboBox)this.FindName("cbOpt" + i)).SelectedValue = RS.lFilterType[ifilter.id];
                                 if (((ComboBox)this.FindName("cbOpt" + i)).SelectedIndex == -1)
                                 {
@@ -1084,7 +1155,7 @@ namespace Poe2TradeSearch
                                 ((CheckBox)this.FindName("tbOpt" + i + "_2")).IsChecked = isTabletUses;
                                 itemfilters[i].disabled = !isTabletUses;
                             }
-                            else if (cate_ids[0] != "" && ((ComboBox)this.FindName("cbOpt" + i)).SelectedIndex > -1)
+                            else if (checkMode == AutoCheckMode.All && cate_ids[0] != "" && ((ComboBox)this.FindName("cbOpt" + i)).SelectedIndex > -1)
                             {
                                 if ((string)((ComboBox)this.FindName("cbOpt" + i)).SelectedValue != RS.lFilterType["crafted"]
                                     && (isTabletUses || (mConfigData.Options.AutoCheckUnique && rarity_id == "unique")
@@ -1098,6 +1169,8 @@ namespace Poe2TradeSearch
                                 }
                             }
                         }
+
+                        foreach (AutoCheckPick pick in autoPicks) SetPickChecked(parsedRows, pick, true);
 
                         // 장기는 중복 옵션 제거
                         if (cate_ids.Length > 1 && cate_ids[0] == "monster" && cate_ids[1] == "sample")
@@ -1116,35 +1189,6 @@ namespace Poe2TradeSearch
                                         itemfilters[j].disabled = true;
                                     }
                                 }
-                            }
-                        }
-
-                        if (!is_unIdentify && cate_ids[0] == "weapon")
-                        {
-                            WeaponDps dps = WeaponDps.Calculate(
-                                    lItemOption[PS.PhysicalDamage.Text[z]], lItemOption[PS.ElementalDamage.Text[z]], lItemOption[PS.ChaosDamage.Text[z]],
-                                    lItemOption[PS.AttacksPerSecond.Text[z]], item_quality,
-                                    lItemOption[PS.Corrupted.Text[z]] == "_TRUE_" || lItemOption[twiceCorruptedKey] == "_TRUE_"
-                                );
-                            ShowWeaponDps(dps);
-
-                            // DPS 행 (거래소 equipment_filters). 기본 미체크, 최솟값은 내림해서 자기 자신이 빠지지 않게.
-                            string[] dpsIds = { WeaponDps.PhysicalId, WeaponDps.ElementalId, WeaponDps.TotalId };
-                            string[] dpsLabels = { "물리 DPS", "원소 DPS", "총 DPS" };
-                            for (int d = 0; d < dpsIds.Length && k < 10; d++)
-                            {
-                                if (dps.Get(dpsIds[d]) <= 0) continue;
-                                double dpsMin = dps.GetSearchMin(dpsIds[d]);
-
-                                ComboBox cbDps = (ComboBox)this.FindName("cbOpt" + k);
-                                cbDps.Items.Add(new FilterEntrie("equip." + dpsIds[d], "DPS"));
-                                cbDps.SelectedIndex = 0;
-                                ((TextBox)this.FindName("tbOpt" + k)).Text = dpsLabels[d];
-                                ((TextBox)this.FindName("tbOpt" + k + "_0")).Text = dpsMin.ToString();
-                                ((TextBox)this.FindName("tbOpt" + k + "_1")).Text = "";
-
-                                itemfilters.Add(new Itemfilter { id = "equip", text = dpsLabels[d], min = dpsMin, max = 99999, disabled = true });
-                                k++;
                             }
                         }
                     }
@@ -1255,6 +1299,11 @@ namespace Poe2TradeSearch
                     }
                     }
                     ApplyItemInfoUi();
+
+                    // 자동으로 체크한 조건이 거래소 한도를 넘으면 덜 중요한 것부터 뺀다.
+                    bool hasUnknownStat;
+                    for (int i = autoPicks.Count - 1; i > 0 && TradeQuery.EstimateScore(BuildQuery(GetItemOptions(), out hasUnknownStat)) > TradeQuery.ScoreLimit; i--)
+                        SetPickChecked(parsedRows, autoPicks[i], false);
 
                     bdDetail.Visibility = is_detail ? Visibility.Visible : Visibility.Collapsed;
                     UpdateOptionRows();
@@ -1402,7 +1451,7 @@ namespace Poe2TradeSearch
                 }
             }
 
-            if (ckExact.IsChecked == true) MergeSameStats(itemOption.itemfilters);
+            MergeSameStats(itemOption.itemfilters, ckExact.IsChecked == true);
 
             return itemOption;
         }

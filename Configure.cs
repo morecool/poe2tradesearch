@@ -129,6 +129,8 @@ namespace Poe2TradeSearch
 
         // 옵션 줄 → 거래소 stat. 0 = 한국어, 1 = 영어. 데이터를 읽기 전에는 null.
         private StatMatcher[] mStatMatchers = new StatMatcher[2];
+        // 어떤 옵션을 먼저 체크할지. 자료 파일이 없으면 null이고, 그때는 정해진 옵션을 모두 체크한다.
+        private readonly AutoCheck[] mAutoChecks = new AutoCheck[2];
 
         private bool mDisableClip = false;
         private bool mAdministrator = false;
@@ -246,6 +248,8 @@ namespace Poe2TradeSearch
                         mParserData = Json.Deserialize<ParserData>(json);
                     }
                 }
+
+                LoadAutoCheck(path + "AutoCheck.txt");
             }
             catch (Exception ex)
             {
@@ -259,6 +263,16 @@ namespace Poe2TradeSearch
             }
 
             return true;
+        }
+
+        private void LoadAutoCheck(string file)
+        {
+            try
+            {
+                AutoCheckData data = Json.Deserialize<AutoCheckData>(File.ReadAllText(file));
+                for (int i = 0; i < mAutoChecks.Length; i++) mAutoChecks[i] = new AutoCheck(data, i);
+            }
+            catch (Exception ex) { AppLog.Write("[AUTOCHECK] " + ex.Message + "\r\n"); }
         }
 
         private bool LoadData(out string outString)

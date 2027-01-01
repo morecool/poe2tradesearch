@@ -101,6 +101,7 @@
     <Compile Include="Core\AppVersion.cs" />
     <Compile Include="Core\ItemText.cs" />
     <Compile Include="Core\Json.cs" />
+    <Compile Include="Core\AutoCheck.cs" />
     <Compile Include="Core\AutoHide.cs" />
     <Compile Include="Core\LapsedTime.cs" />
     <Compile Include="Core\LeagueName.cs" />
@@ -207,6 +208,7 @@
     <!-- 0.5.22 (2026-12-30): 거래소 옵션 목록 자동 갱신 수정 -->
     <PostBuildEvent>
 xcopy /Y "$(ProjectDir)_POE_Data\Parser.txt" "$(TargetDir)data\"
+xcopy /Y "$(ProjectDir)_POE_Data\AutoCheck.txt" "$(TargetDir)data\"
 xcopy /Y /I "$(ProjectDir)_POE_Data\Filters*.txt" "$(TargetDir)data\default\"
 xcopy /Y /I "$(ProjectDir)_POE_Data\Items*.txt" "$(TargetDir)data\default\"
 xcopy /Y /I "$(ProjectDir)_POE_Data\Static*.txt" "$(TargetDir)data\default\"

@@ -680,12 +680,13 @@ namespace Poe2TradeSearch
                 remainingKeycode = remainingShortcut?.Keycode ?? 0;
             }
 
-            WinSetting dlg = new WinSetting(useAutoClip, currentKeycode, currentCtrl, currentHideDelay, mConfigData.Options.League, mConfigData.Options.TradeServer, mConfigData.Options.UseCtrlWheel, mConfigData.Options.UiScale, mConfigData.Options.GamePadEnabled, mConfigData.Options.GamePadButton, hideoutKeycode, remainingKeycode, mConfigData.Options.BackgroundColor, mConfigData.Options.TextColor, mConfigData.Options.CustomCommands, mConfigData.Options.Browser);
+            WinSetting dlg = new WinSetting(useAutoClip, currentKeycode, currentCtrl, currentHideDelay, mConfigData.Options.League, mConfigData.Options.TradeServer, mConfigData.Options.UseCtrlWheel, mConfigData.Options.UiScale, mConfigData.Options.GamePadEnabled, mConfigData.Options.GamePadButton, hideoutKeycode, remainingKeycode, mConfigData.Options.BackgroundColor, mConfigData.Options.TextColor, mConfigData.Options.CustomCommands, mConfigData.Options.Browser, mConfigData.Options.AutoCheckMode);
             dlg.Owner = this;
 
             if (dlg.ShowDialog() == true)
             {
                 mConfigData.Options.HideDelay = dlg.HideDelay;
+                mConfigData.Options.AutoCheckMode = dlg.AutoCheckMode;
                 ApplyShortcutSetting(dlg.UseAutoClip, dlg.CapturedKeycode, dlg.UseCtrl);
 
                 if (mConfigData.Options.League != dlg.League)

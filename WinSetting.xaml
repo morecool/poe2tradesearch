@@ -69,8 +69,18 @@
         <!-- 구분선 -->
         <Separator Grid.Row="7" Margin="0,8,0,8"/>
 
-        <!-- Ctrl+휠 탭 이동 -->
-        <CheckBox Grid.Row="8" Name="ckUseCtrlWheel" Content="Ctrl+휠로 창고 탭 이동 (관리자 권한 필요)" Margin="0,0,0,10"/>
+        <!-- 자동 체크 방식, Ctrl+휠 탭 이동 -->
+        <StackPanel Grid.Row="8">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                <TextBlock Text="자동 체크 방식" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <ComboBox Name="cbAutoCheckMode" Width="230" Height="26" ToolTip="마법·희귀 장비를 복사했을 때 체크할 옵션을 고르는 방식입니다">
+                    <ComboBoxItem Content="추천 순서 (최대 4개)" ToolTip="많이 찾는 옵션과 좋은 등급부터 체크합니다"/>
+                    <ComboBoxItem Content="희소성 순서 (최대 4개)" ToolTip="붙을 확률이 낮은 옵션부터 체크합니다"/>
+                    <ComboBoxItem Content="모두 체크" ToolTip="많이 찾는 옵션을 개수 제한 없이 모두 체크합니다"/>
+                </ComboBox>
+            </StackPanel>
+            <CheckBox Name="ckUseCtrlWheel" Content="Ctrl+휠로 창고 탭 이동 (관리자 권한 필요)" Margin="0,0,0,10"/>
+        </StackPanel>
 
         <!-- 리그/거래소 서버 선택 섹션 -->
         <TextBlock Grid.Row="9" Text="리그 / 거래소 서버" FontWeight="Bold" Margin="0,0,0,10"/>

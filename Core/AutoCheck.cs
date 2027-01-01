@@ -1,0 +1,285 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Text.RegularExpressions;
+
+namespace Poe2TradeSearch
+{
+    /// <summary>자동 체크 방식. 숫자는 설정 파일(auto_check_mode)에 저장된다.</summary>
+    internal enum AutoCheckMode { Recommended = 0, Rarity = 1, All = 2 }
+
+    /// <summary>옵션 줄의 종류. 화면에 보이는 순서이기도 하다.</summary>
+    internal enum OptionKind { TotalDps, Dps, Implicit, Prefix, Suffix, Other, Property, Empty }
+
+    /// <summary>화면의 옵션 한 줄</summary>
+    internal sealed class OptionRow
+    {
+        internal OptionKind Kind = OptionKind.Other;
+        internal string Text = "";      // 게임에서 복사한 문구 (숫자가 있어도 된다)
+        internal string ModText = "";   // 한 옵션이 여러 줄이면 모두 합친 문구
+        internal int Tier;              // 1이 최고, 0 = 모름
+        internal int TierCount;         // 전체 등급 수, 0 = 모름
+        internal bool IsResistance;     // 저항 합산으로 묶을 수 있는 줄
+    }
+
+    /// <summary>체크할 조건 하나. 같은 옵션이 두 줄이거나 저항이 여러 줄이면 여러 줄을 묶는다.</summary>
+    internal sealed class AutoCheckPick
+    {
+        internal readonly List<OptionRow> Rows = new List<OptionRow>();
+        internal OptionKind Kind;
+        internal bool IsResistance;
+        internal int Score;             // 추천 순서: 단계(핵심 3, 보통 2, 보조 1)에 등급을 반영한 점수
+        internal int Stage;
+        internal double TierRatio = 0.5; // 등급 / 전체 등급 수. 작을수록 좋다
+        internal double Chance = 1;     // 이 등급 이상이 붙을 확률
+    }
+
+    /// <summary>
+    /// 장비를 복사했을 때 어떤 옵션을 먼저 체크할지 정한다. 접두어와 접미어는 서로 다른 칸에서 뽑히므로 따로 계산한다.
+    /// 자료는 _POE_Data/AutoCheck.txt. 화면 코드를 쓰지 않으므로 tests/에서 그대로 검사한다.
+    /// </summary>
+    internal sealed class AutoCheck
+    {
+        internal const int MaxPicks = 4;
+        internal const int PerAffix = 2;
+
+        private sealed class Option
+        {
+            internal bool IsSuffix;
+            internal double[] Chances; // [등급-1] = 그 등급 이상이 붙을 확률
+        }
+
+        private sealed class Group
+        {
+            internal bool UseDps;
+            internal Dictionary<string, int> Stages = new Dictionary<string, int>();
+            internal HashSet<string> Skip = new HashSet<string>();
+        }
+
+        private sealed class ItemClass
+        {
+            internal Group Group;
+            internal List<Dictionary<string, List<Option>>> Pools;
+        }
+
+        private readonly Dictionary<string, ItemClass> mClasses = new Dictionary<string, ItemClass>();
+
+        /// <summary>language: 0 = 한국어, 1 = 영어</summary>
+        internal AutoCheck(AutoCheckData data, int language)
+        {
+            string[] texts = data.Texts.Select(t => t[language]).ToArray();
+            string[] keys = texts.Select(KeyOf).ToArray();
+
+            Dictionary<string, Group> groups = new Dictionary<string, Group>();
+            foreach (AutoCheckData.GroupData g in data.Groups)
+            {
+                Group group = new Group { UseDps = g.Dps };
+                foreach (int i in g.Minor) group.Stages[keys[i]] = 1;
+                foreach (int i in g.Normal) group.Stages[keys[i]] = 2;
+                foreach (int i in g.Core) group.Stages[keys[i]] = 3;
+                foreach (int i in g.Skip) group.Skip.Add(keys[i]);
+                groups[g.Id] = group;
+            }
+
+            Dictionary<string, Dictionary<string, List<Option>>> pools = new Dictionary<string, Dictionary<string, List<Option>>>();
+            foreach (AutoCheckData.PoolData p in data.Pools)
+            {
+                Dictionary<string, List<Option>> pool = new Dictionary<string, List<Option>>();
+                foreach (AutoCheckData.ModData m in p.Mods)
+                {
+                    double total = m.IsSuffix ? p.Suffix : p.Prefix, sum = 0;
+                    if (!pool.TryGetValue(keys[m.Text], out List<Option> options)) pool[keys[m.Text]] = options = new List<Option>();
+                    options.Add(new Option { IsSuffix = m.IsSuffix, Chances = m.Weights.Select(w => (sum += w) / total).ToArray() });
+                }
+                pools[p.Id] = pool;
+            }
+
+            foreach (AutoCheckData.ClassData c in data.Classes)
+                mClasses[c.Id] = new ItemClass { Group = groups[c.Group], Pools = c.Pools.Select(id => pools[id]).ToList() };
+        }
+
+        internal bool Knows(string itemClass) { return itemClass != null && mClasses.ContainsKey(itemClass); }
+
+        /// <summary>문구를 비교용으로 바꾼다. 여러 줄은 순서와 무관하게 비교한다.</summary>
+        internal static string KeyOf(string text)
+        {
+            return string.Join("\n", (text ?? "").Replace("\r", "").Split('\n').Select(l => StatMatcher.FilterIndexKey(l)).OrderBy(l => l, StringComparer.Ordinal));
+        }
+
+        /// <summary>"{ 접두어 속성 부여 "이름" (등급: 2) — … }" → 접두어/접미어. 둘 다 아니면 Other.</summary>
+        internal static OptionKind AffixOf(string header)
+        {
+            string text = Regex.Replace(header ?? "", "\"[^\"]*\"", ""); // 옵션 이름에 든 낱말은 보지 않는다
+            if (text.Contains("접두어") || text.Contains("Prefix")) return OptionKind.Prefix;
+            if (text.Contains("접미어") || text.Contains("Suffix")) return OptionKind.Suffix;
+            return OptionKind.Other;
+        }
+
+        /// <summary>
+        /// 체크할 만한 조건을 중요한 순서로 돌려준다. 접두어·접미어를 모르던 줄과 전체 등급 수도 자료로 채운다.
+        /// </summary>
+        internal List<AutoCheckPick> Rank(IList<OptionRow> rows, string itemClass, AutoCheckMode mode)
+        {
+            List<AutoCheckPick> picks = new List<AutoCheckPick>();
+            if (!Knows(itemClass)) return picks;
+            ItemClass cls = mClasses[itemClass];
+
+            List<OptionRow> mods = rows.Where(r => r.Kind == OptionKind.Prefix || r.Kind == OptionKind.Suffix || r.Kind == OptionKind.Other).ToList();
+            // 같은 종류라도 힘·민첩·지능 계열마다 붙는 옵션이 다르다 → 이 아이템의 옵션이 가장 많이 있는 계열을 쓴다.
+            List<int> found = cls.Pools.Select(p => mods.Count(r => FindOption(p, r) != null)).ToList();
+            List<Dictionary<string, List<Option>>> pools = cls.Pools.Where((p, i) => found[i] == found.Max()).ToList();
+
+            Dictionary<string, AutoCheckPick> byKey = new Dictionary<string, AutoCheckPick>();
+            foreach (OptionRow row in mods)
+            {
+                string key = KeyOf(row.Text);
+                List<Option> options = pools.Select(p => FindOption(p, row)).Where(o => o != null).ToList();
+                if (options.Count > 0)
+                {
+                    if (row.Kind == OptionKind.Other && options.All(o => o.IsSuffix == options[0].IsSuffix))
+                        row.Kind = options[0].IsSuffix ? OptionKind.Suffix : OptionKind.Prefix;
+                    if (row.Tier > 0 && options.All(o => o.Chances.Length == options[0].Chances.Length) && row.Tier <= options[0].Chances.Length)
+                        row.TierCount = options[0].Chances.Length;
+                }
+
+                int stage;
+                if (!cls.Group.Stages.TryGetValue(key, out stage)) stage = row.IsResistance ? 2 : 0;
+                if (stage == 0 && (mode == AutoCheckMode.Recommended || options.Count == 0 || cls.Group.Skip.Contains(key))) continue;
+
+                int score = stage;
+                if (row.TierCount >= 3)
+                    score += row.Tier * 3 <= row.TierCount ? 1 : row.Tier * 3 > row.TierCount * 2 ? -1 : 0;
+                double chance = options.Count == 0 ? 1 : options.Max(o => o.Chances[row.Tier > 0 && row.Tier <= o.Chances.Length ? row.Tier - 1 : o.Chances.Length - 1]);
+                double ratio = row.TierCount >= 3 ? (double)row.Tier / row.TierCount : 0.5;
+
+                string group = row.IsResistance ? "#resistance" : key;
+                AutoCheckPick pick;
+                if (!byKey.TryGetValue(group, out pick))
+                {
+                    byKey[group] = pick = new AutoCheckPick { Kind = row.Kind, IsResistance = row.IsResistance, Stage = stage, Score = score, TierRatio = ratio, Chance = chance };
+                    picks.Add(pick);
+                }
+                pick.Rows.Add(row);
+                pick.Score = Math.Max(pick.Score, score);
+                pick.TierRatio = Math.Min(pick.TierRatio, ratio);
+                pick.Chance = Math.Min(pick.Chance, chance);
+            }
+
+            // 저항은 종류별 등급보다 합계가 중요하다 → 여러 줄이면 한 단계 올린다.
+            foreach (AutoCheckPick pick in picks.Where(p => p.IsResistance))
+            {
+                pick.Stage = 2;
+                pick.Score = pick.Rows.Count > 1 ? 3 : 2;
+                pick.TierRatio = 0.5;
+            }
+
+            IEnumerable<AutoCheckPick> sorted = mode == AutoCheckMode.Rarity
+                ? picks.OrderBy(p => p.Chance).ThenByDescending(p => p.Score)
+                : picks.Where(p => p.Score > 0).OrderByDescending(p => p.Score).ThenByDescending(p => p.Stage).ThenBy(p => p.TierRatio).ThenBy(p => p.Chance);
+            List<AutoCheckPick> result = sorted.ToList();
+
+            // 공격 무기의 가격은 피해 옵션 하나하나보다 총 DPS가 정한다.
+            OptionRow dps = cls.Group.UseDps ? rows.FirstOrDefault(r => r.Kind == OptionKind.TotalDps) : null;
+            if (dps != null)
+            {
+                AutoCheckPick pick = new AutoCheckPick { Kind = OptionKind.Prefix, Stage = 3, Score = 3 };
+                pick.Rows.Add(dps);
+                result.Insert(0, pick);
+            }
+            return result;
+        }
+
+        /// <summary>접두어 2개와 접미어 2개를 먼저 고르고, 한쪽이 모자라면 남은 것 중 앞에서부터 채운다. 결과는 중요한 순서.</summary>
+        internal static List<AutoCheckPick> Select(List<AutoCheckPick> ranked)
+        {
+            HashSet<AutoCheckPick> chosen = new HashSet<AutoCheckPick>(ranked.Where(p => p.Kind == OptionKind.Prefix).Take(PerAffix)
+                .Concat(ranked.Where(p => p.Kind == OptionKind.Suffix).Take(PerAffix)));
+            foreach (AutoCheckPick pick in ranked)
+                if (chosen.Count < MaxPicks) chosen.Add(pick);
+            return ranked.Where(chosen.Contains).ToList();
+        }
+
+        /// <summary>
+        /// 화면에 보일 순서. 종류별로 묶고, 묶음 안에서는 먼저 체크되는 줄을 위에 둔다(ranked가 비면 복사한 순서).
+        /// max줄을 넘으면 없어도 되는 줄부터 뺀다.
+        /// </summary>
+        internal static List<OptionRow> Arrange(IList<OptionRow> rows, List<AutoCheckPick> ranked, int max)
+        {
+            Dictionary<OptionRow, int> rank = new Dictionary<OptionRow, int>();
+            for (int i = 0; i < ranked.Count; i++)
+                foreach (OptionRow row in ranked[i].Rows) rank[row] = i;
+
+            Func<OptionRow, int> rankOf = r => rank.TryGetValue(r, out int at) ? at : int.MaxValue;
+            List<OptionRow> result = rows.OrderBy(r => (int)r.Kind).ThenBy(rankOf).ToList(); // OrderBy는 같은 값의 순서를 지킨다
+
+            // 덜 중요한 것부터. 옵션과 총 DPS는 마지막까지 남긴다.
+            OptionKind[] removable = { OptionKind.Empty, OptionKind.Property, OptionKind.Dps };
+            while (result.Count > max)
+            {
+                int at = -1;
+                foreach (OptionKind kind in removable)
+                    if (at < 0) at = result.FindLastIndex(r => r.Kind == kind);
+                if (at < 0 && ranked.Count > 0) at = result.FindLastIndex(r => r.Kind != OptionKind.TotalDps && !rank.ContainsKey(r));
+                result.RemoveAt(at < 0 ? result.Count - 1 : at);
+            }
+            return result;
+        }
+
+        private static Option FindOption(Dictionary<string, List<Option>> pool, OptionRow row)
+        {
+            List<Option> options;
+            if (row.ModText == "" || !pool.TryGetValue(KeyOf(row.ModText), out options))
+                if (!pool.TryGetValue(KeyOf(row.Text), out options)) return null;
+            if (row.Kind == OptionKind.Other) return options.Count == 1 ? options[0] : null;
+            // 자료와 게임 표시가 어긋나도(패치 등) 한쪽에만 있는 옵션이면 그 등급 정보를 쓴다.
+            return options.Find(o => o.IsSuffix == (row.Kind == OptionKind.Suffix)) ?? (options.Count == 1 ? options[0] : null);
+        }
+    }
+
+    /// <summary>_POE_Data/AutoCheck.txt의 내용. texts는 [한국어, 영어]이고 나머지는 그 번호로 가리킨다.</summary>
+    [DataContract]
+    internal class AutoCheckData
+    {
+        [DataMember(Name = "texts")] internal string[][] Texts = null;
+        [DataMember(Name = "groups")] internal GroupData[] Groups = null;
+        [DataMember(Name = "classes")] internal ClassData[] Classes = null;
+        [DataMember(Name = "pools")] internal PoolData[] Pools = null;
+
+        [DataContract]
+        internal class GroupData
+        {
+            [DataMember(Name = "id")] internal string Id = null;
+            [DataMember(Name = "dps")] internal bool Dps = false;
+            [DataMember(Name = "core")] internal int[] Core = null;
+            [DataMember(Name = "normal")] internal int[] Normal = null;
+            [DataMember(Name = "minor")] internal int[] Minor = null;
+            [DataMember(Name = "skip")] internal int[] Skip = null;
+        }
+
+        [DataContract]
+        internal class ClassData
+        {
+            [DataMember(Name = "id")] internal string Id = null;       // 거래소 종류 (예: armour.boots)
+            [DataMember(Name = "group")] internal string Group = null;
+            [DataMember(Name = "pools")] internal string[] Pools = null;
+        }
+
+        [DataContract]
+        internal class PoolData
+        {
+            [DataMember(Name = "id")] internal string Id = null;
+            [DataMember(Name = "prefix")] internal double Prefix = 0;  // 접두어 가중치의 합
+            [DataMember(Name = "suffix")] internal double Suffix = 0;
+            [DataMember(Name = "mods")] internal ModData[] Mods = null;
+        }
+
+        [DataContract]
+        internal class ModData
+        {
+            [DataMember(Name = "t")] internal int Text = 0;
+            [DataMember(Name = "s")] internal bool IsSuffix = false;
+            [DataMember(Name = "w")] internal double[] Weights = null; // 1등급부터
+        }
+    }
+}
