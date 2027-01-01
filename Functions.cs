@@ -208,6 +208,8 @@ namespace Poe2TradeSearch
 
         [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr hWnd);
 
+        [DllImport("user32.dll")] internal static extern bool AllowSetForegroundWindow(int processId);
+
         [StructLayout(LayoutKind.Sequential)]
         public struct RECT
         {
@@ -358,15 +360,22 @@ namespace Poe2TradeSearch
             public XINPUT_GAMEPAD Gamepad;
         }
 
+        // 앱 폴더에 놓인 같은 이름의 DLL을 불러오지 않도록 Windows 폴더에서만 찾는다.
         [DllImport("xinput1_4.dll", EntryPoint = "#100")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         private static extern uint XInputGetState(uint dwUserIndex, out XINPUT_STATE pState);
 
-        internal static bool IsLTplusButtonPressed(string button = "RT + A", uint controllerIndex = 0)
+        /// <summary>패드가 연결되어 있지 않으면 false.</summary>
+        internal static bool TryGetButtonPressed(string button, out bool isPressed)
         {
             XINPUT_STATE state;
-            if (XInputGetState(controllerIndex, out state) != 0)
-                return false;
+            bool isConnected = XInputGetState(0, out state) == 0;
+            isPressed = isConnected && IsPressed(state, button);
+            return isConnected;
+        }
 
+        private static bool IsPressed(XINPUT_STATE state, string button)
+        {
             // 단독 키 (RT 없이 스틱 클릭만으로 감지)
             if (button == "L3 (단독)" || button == "L3" || button == "LS")
             {
@@ -396,11 +405,87 @@ namespace Poe2TradeSearch
             }
             return (state.Gamepad.wButtons & mask) != 0;
         }
+    }
 
-        internal static bool IsConnected(uint controllerIndex = 0)
+    /// <summary>
+    /// 기본 브라우저로 웹 주소 열기. 앱이 관리자 권한이면 브라우저까지 관리자 권한이 되므로,
+    /// 일반 권한으로 도는 바탕 화면(탐색기)에 열어 달라고 부탁한다.
+    /// </summary>
+    internal static class Browser
+    {
+        /// <summary>실패하면 예외. UI 스레드에서 부른다.</summary>
+        internal static void Open(string url)
         {
-            XINPUT_STATE state;
-            return XInputGetState(controllerIndex, out state) == 0;
+            Uri uri;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out uri) || uri.Scheme != Uri.UriSchemeHttps)
+                throw new ArgumentException("웹 주소가 아닙니다: " + url);
+
+            if (WinMain.IsAdministrator())
+            {
+                try
+                {
+                    OpenFromDesktop(uri.AbsoluteUri);
+                    return;
+                }
+                catch (Exception ex) { AppLog.Write("[BROWSER] 일반 권한으로 열기 실패: " + ex.Message + "\r\n"); }
+            }
+            Process.Start(uri.AbsoluteUri);
+        }
+
+        private static void OpenFromDesktop(string url)
+        {
+            var windows = (IShellWindows)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39")));
+            object location = 0, root = null; // CSIDL_DESKTOP
+            int hwnd;
+            var desktop = windows.FindWindowSW(ref location, ref root, SWC_DESKTOP, out hwnd, SWFO_NEEDDISPATCH) as IServiceProvider;
+            if (desktop == null) throw new InvalidOperationException("바탕 화면을 찾지 못했습니다");
+
+            Guid service = new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837"); // SID_STopLevelBrowser
+            Guid browserId = typeof(IShellBrowser).GUID;
+            var browser = (IShellBrowser)desktop.QueryService(ref service, ref browserId);
+
+            Guid dispatchId = new Guid("00020400-0000-0000-C000-000000000046"); // IDispatch
+            object background = browser.QueryActiveShellView().GetItemObject(SVGIO_BACKGROUND, ref dispatchId);
+
+            Native.AllowSetForegroundWindow(-1); // 새 창이 게임 뒤에 숨지 않게
+            const System.Reflection.BindingFlags get = System.Reflection.BindingFlags.GetProperty, call = System.Reflection.BindingFlags.InvokeMethod;
+            object shell = background.GetType().InvokeMember("Application", get, null, background, null);
+            shell.GetType().InvokeMember("ShellExecute", call, null, shell, new object[] { url });
+        }
+
+        private const int SWC_DESKTOP = 8;
+        private const int SWFO_NEEDDISPATCH = 1;
+        private const uint SVGIO_BACKGROUND = 0;
+
+        // 쓰지 않는 함수(_1, _2 …)는 순서를 맞추기 위한 자리다.
+        [ComImport, Guid("85CB6900-4D95-11CF-960C-0080C7F4EE85"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
+        private interface IShellWindows
+        {
+            void _1(); void _2(); void _3(); void _4(); void _5(); void _6(); void _7(); void _8();
+            [return: MarshalAs(UnmanagedType.IDispatch)]
+            object FindWindowSW(ref object location, ref object root, int windowClass, out int hwnd, int options);
+        }
+
+        [ComImport, Guid("6D5140C1-7436-11CE-8034-00AA006009FA"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IServiceProvider
+        {
+            [return: MarshalAs(UnmanagedType.IUnknown)]
+            object QueryService(ref Guid service, ref Guid interfaceId);
+        }
+
+        [ComImport, Guid("000214E2-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IShellBrowser
+        {
+            void _1(); void _2(); void _3(); void _4(); void _5(); void _6(); void _7(); void _8(); void _9(); void _10(); void _11(); void _12();
+            IShellView QueryActiveShellView();
+        }
+
+        [ComImport, Guid("000214E3-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IShellView
+        {
+            void _1(); void _2(); void _3(); void _4(); void _5(); void _6(); void _7(); void _8(); void _9(); void _10(); void _11(); void _12();
+            [return: MarshalAs(UnmanagedType.IDispatch)]
+            object GetItemObject(uint item, ref Guid interfaceId);
         }
     }
 
@@ -426,7 +511,7 @@ namespace Poe2TradeSearch
             return true;
         }
 
-        internal bool IsAdministrator()
+        internal static bool IsAdministrator()
         {
             var identity = WindowsIdentity.GetCurrent();
             var principal = new WindowsPrincipal(identity);
@@ -496,7 +581,7 @@ namespace Poe2TradeSearch
             HttpWebRequest request = (HttpWebRequest)WebRequest.Create(new Uri(RS.LeaguesApi[serverIdx]));
             request.CookieContainer = new CookieContainer();
             request.UserAgent = RS.UserAgent;
-            request.Timeout = 5000;
+            request.Timeout = request.ReadWriteTimeout = 5000;
             request.Method = WebRequestMethods.Http.Get;
 
             using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
@@ -660,7 +745,8 @@ namespace Poe2TradeSearch
                     HttpWebRequest request = (HttpWebRequest)WebRequest.Create(new Uri(urlString));
                     request.CookieContainer = new CookieContainer();
                     request.UserAgent = RS.UserAgent;
-                    request.Timeout = timeout * 1000;
+                    // Timeout은 응답이 시작될 때까지만 적용된다. 본문이 도중에 끊기면 기본값으로 5분을 기다린다.
+                    request.Timeout = request.ReadWriteTimeout = timeout * 1000;
 
                     if (entity == null)
                     {
@@ -716,7 +802,7 @@ namespace Poe2TradeSearch
             catch (Exception ex)
             {
                 AppLog.Write(string.Format("[SENDHTTP] {0} URL:{1}\r\nERR:{2}\r\nBODY:{3}\r\n\r\n", ex.GetType().Name, urlString, ex.Message, entity ?? "null"));
-                error = "거래소 요청 중 오류가 발생했습니다";
+                error = ex is IOException ? "거래소 응답이 도중에 끊겼습니다. 클릭하여 다시 시도해주세요" : "거래소 요청 중 오류가 발생했습니다";
                 return null;
             }
 
@@ -747,56 +833,6 @@ namespace Poe2TradeSearch
                 RateLimit.Update(policy, rule, state, retry, is429);
             }
             catch { /* 헤더 파싱 실패는 무시 — limit 보호만 약해질 뿐 */ }
-        }
-
-        private string GetLapsedTime(string utc)
-        {
-            string timeString = string.Empty;
-
-            DateTime dateTime = DateTime.ParseExact(utc,
-                                           new string[] { "yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:sszzz" },
-                                           CultureInfo.InvariantCulture,
-                                           DateTimeStyles.AdjustToUniversal);
-
-            //   dateTime = Convert.ToDateTime(dateTime, new CultureInfo("ko-KR"));
-            TimeSpan ts = DateTime.UtcNow.Subtract(dateTime);
-
-            int DayPeriod = Math.Abs(ts.Days);
-
-            if (DayPeriod < 1)
-            {
-                int HourPeriod = Math.Abs(ts.Hours);
-
-                if (HourPeriod < 1)
-                {
-                    int MinutePeriod = Math.Abs(ts.Minutes);
-                    if (MinutePeriod < 1)
-                    {
-                        int SecondPeriod = Math.Abs(ts.Seconds);
-                        return " * " + SecondPeriod.ToString().PadLeft(2, '\u2000') + "초전";
-                    }
-                    else
-                    {
-                        return " * " + MinutePeriod.ToString().PadLeft(2, '\u2000')  + "분전";
-                    }
-                }
-                else
-                {
-                    return " - " + HourPeriod.ToString().PadLeft(2, '\u2000') + "시전";
-                }
-            }
-            else if ((DayPeriod > 0) && (DayPeriod < 7))
-            {
-                return " ? " + DayPeriod.ToString().PadLeft(2, '\u2000') + "일전";
-            }
-            else if (DayPeriod == 7)
-            {
-                return " ? " + "1".PadLeft(2, '\u2000') + "주전";
-            }
-            else
-            {
-                return dateTime.ToString("yyyy년 MM월 dd일");
-            }
         }
 
         private string GetClipText(bool isUnicode)

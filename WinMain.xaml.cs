@@ -44,7 +44,6 @@ namespace Poe2TradeSearch
             System.Net.ServicePointManager.SecurityProtocol =
                 System.Net.SecurityProtocolType.Tls12 | System.Net.SecurityProtocolType.Tls13;
 
-            Clipboard.Clear();
             mAdministrator = IsAdministrator();
             mAutoSearchTimer = new DispatcherTimer();
             mAutoSearchTimer.Interval = TimeSpan.FromSeconds(1);
@@ -189,13 +188,10 @@ namespace Poe2TradeSearch
                 mClipboardListenerRegistered = Native.AddClipboardFormatListener(mMainHwnd);
             }
 
-            if (GamePad.IsConnected())
-            {
-                mGamePadThreadRunning = true;
-                mGamePadThread = new Thread(GamePadPollingLoop);
-                mGamePadThread.IsBackground = true;
-                mGamePadThread.Start();
-            }
+            mGamePadThreadRunning = true;
+            mGamePadThread = new Thread(GamePadPollingLoop);
+            mGamePadThread.IsBackground = true;
+            mGamePadThread.Start();
 
             // 활성 거래소 리그 목록 백그라운드 프리페치 및 만료 리그 자동 전환
             // 못 받으면 종료된 리그로 계속 검색해 모두 실패하므로, 받을 때까지 간격을 늘려 가며 다시 시도한다.
@@ -267,12 +263,12 @@ namespace Poe2TradeSearch
                 exchange[0] = exchange_item1.Id;
                 exchange[1] = exchange_item2.Id;
 
-                Process.Start(
+                if (!OpenBrowser(
                         RS.ExchangeUrl[RS.ServerLang] + RS.ServerType + "/?q="
                         + Uri.EscapeDataString(
                             "{\"exchange\":{\"status\":{\"option\":\"online\"},\"have\":[\"" + exchange[0] + "\"],\"want\":[\"" + exchange[1] + "\"]}}"
                         )
-                    );
+                    )) return;
             }
             else
             {
@@ -307,6 +303,7 @@ namespace Poe2TradeSearch
                     ItemBaseName searchedItem = mItemBaseName;
                     string request_result = null;
                     string error = "";
+                    string searchId = null;
                     btnSearch.IsEnabled = false;
                     try
                     {
@@ -319,10 +316,9 @@ namespace Poe2TradeSearch
                                 {
                                     ResultData resultData = Json.Deserialize<ResultData>(response);
                                     // API 응답 id를 브라우저로 열기 전 검증 (URL 조작/명령 탈취 방지)
-                                    if (IsSafeTradeId(resultData.ID))
-                                        Process.Start(RS.TradeUrl[RS.ServerLang] + RS.ServerType + "/" + resultData.ID);
+                                    if (IsSafeTradeId(resultData.ID)) searchId = resultData.ID;
                                 }
-                                catch (Exception ex) { AppLog.Write("[BROWSER] 열기 실패: " + ex.Message + "\r\n"); }
+                                catch (Exception ex) { AppLog.Write("[BROWSER] 응답 읽기 실패: " + ex.Message + "\r\n"); }
                             }
                             return response;
                         });
@@ -356,6 +352,13 @@ namespace Poe2TradeSearch
                         return;
                     }
 
+                    if (searchId == null)
+                    {
+                        ForegroundMessage("거래소 응답을 읽지 못했습니다. 다시 시도해주세요.", "검색 실패", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return;
+                    }
+                    if (!OpenBrowser(tradeUrl + "/" + searchId)) return;
+
                     // 기다리는 사이 다른 아이템을 복사했으면 그 시세 창은 닫지 않는다.
                     if (!ReferenceEquals(searchedItem, mItemBaseName)) return;
                 }
@@ -368,13 +371,13 @@ namespace Poe2TradeSearch
         {
             try
             {
-                Process.Start(url);
+                Browser.Open(url);
                 return true;
             }
             catch (Exception ex)
             {
                 AppLog.Write("[BROWSER] 열기 실패: " + ex.Message + "\r\n");
-                ForegroundMessage("거래소 화면을 열지 못했습니다. 기본 브라우저를 확인해주세요.", "에러", MessageBoxButton.OK, MessageBoxImage.Error);
+                ForegroundMessage("웹 페이지를 열지 못했습니다. 기본 브라우저를 확인해주세요.", "에러", MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
         }
@@ -397,11 +400,7 @@ namespace Poe2TradeSearch
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Information);
 
-                if (r == MessageBoxResult.Yes)
-                {
-                    try { System.Diagnostics.Process.Start(mLatestUpdateUrl); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "오류"); }
-                }
+                if (r == MessageBoxResult.Yes) OpenBrowser(mLatestUpdateUrl);
             }
             else
             {
@@ -644,25 +643,41 @@ namespace Poe2TradeSearch
         private void Button_Click_3(object sender, RoutedEventArgs e)
         {
             MessageBox.Show(Application.Current.MainWindow,
-                "일부 기능(단축키·클립보드)은 관리자 권한이 필요합니다." + '\n'
-                + "관리자 권한으로 실행하지 않았다면 종료 후 다시 실행해주세요." + '\n' + '\n'
+                "단축키와 게임 화면 클릭으로 창 닫기는 관리자 권한이 필요합니다." + '\n'
+                + "동작하지 않으면 종료한 뒤 관리자 권한으로 다시 실행해주세요." + '\n' + '\n'
                 + "버전: " + GetFileVersion() + " (DATA." + mFilterData[0].Upddate + ")" + '\n' + '\n'
                 + "원작: https://github.com/phiDelPark/PoeTradeSearch" + '\n'
                 + "POE2 포팅: https://poe2tools.net/" + '\n' + '\n'
                 + "시세 보는법:" + '\n'
-                + "  6신성 ~ 27신성 = 20신성[8], 14신성[2]" + '\n'
-                + "  최저   ~  최고  =  최빈가[건수], 2위[건수]" + '\n' + '\n'
+                + "  큰 글자는 가장 싼 매물, 그 아래는 다음으로 싼 매물입니다." + '\n'
+                + "  많은 가격 20 신성(8개) = 조회한 매물 중 8개가 약 20 신성" + '\n' + '\n'
                 + "저항 합산: 앞 체크 시 종류 무관 총합 검색 (20+20+20 → 60↑)" + '\n'
                 + "           체크 해제 시 각 저항 개별 검색" + '\n' + '\n'
-                + "   F2) 은신처로 이동" + '\n'
-                + "   F4) 맵 내의 남은 몬스터 수 표시" + '\n'
-                + "   F11) 일시 중지" + '\n'
-                + "   ESC) 창 최소화" + '\n' + '\n'
+                + ShortcutHelp()
                 + "리그/검색 옵션은 ⚙ 버튼으로 설정 가능합니다.",
                 "POE2 거래소 검색"
                 );
 
             Native.SetForegroundWindow(Native.FindWindow(RS.PoeClass, RS.PoeCaption));
+        }
+
+        // 설정에서 바꿀 수 있으므로 지금 쓰는 키를 보여 준다. 없음으로 둔 기능은 뺀다.
+        private string ShortcutHelp()
+        {
+            string[,] labels =
+            {
+                { "{run}", "아이템 시세 검색" }, { "/hideout", "은신처로 이동" }, { "/remaining", "맵 내의 남은 몬스터 수 표시" },
+                { "{pause}", "일시 중지" }, { "{close}", "창 숨기기" }
+            };
+
+            string help = "";
+            for (int i = 0; mConfigData.Shortcuts != null && i < labels.GetLength(0); i++)
+            {
+                ConfigShortcut shortcut = Array.Find(mConfigData.Shortcuts, x => (x.Value ?? "").ToLower().Contains(labels[i, 0]));
+                if (shortcut == null || shortcut.Keycode <= 0) continue;
+                help += "   " + (shortcut.Ctrl ? "Ctrl+" : "") + KeyInterop.KeyFromVirtualKey(shortcut.Keycode) + ") " + labels[i, 1] + '\n';
+            }
+            return help == "" ? "" : help + '\n';
         }
 
         private void Button_Click_Setting(object sender, RoutedEventArgs e)
@@ -736,10 +751,10 @@ namespace Poe2TradeSearch
                     if (remainingShortcut != null) remainingShortcut.Keycode = dlg.RemainingKeycode;
                 }
 
-                // 커스텀 명령어 반영 및 핫키 재등록 (Shortcuts 유무와 무관)
+                // 이전 키를 모두 해제한다. 새 키는 게임 창이 앞에 오면 Timer_Tick이 등록한다.
+                // 여기서 바로 등록하면 게임 밖에서도 ESC·F2 등을 가로챈다.
                 mConfigData.Options.CustomCommands = dlg.CustomCommands;
                 RemoveRegisterHotKey();
-                InstallRegisterHotKey();
 
                 SaveConfig();
             }
@@ -764,13 +779,6 @@ namespace Poe2TradeSearch
 
         private void ApplyShortcutSetting(bool useAutoClip, int keycode, bool useCtrl)
         {
-            // 핫키 해제 (재등록을 위해 강제 해제)
-            if (mAdministrator)
-            {
-                mInstalledHotKey = true;
-                RemoveRegisterHotKey();
-            }
-
             // {Run} 항목 업데이트
             if (mConfigData.Shortcuts != null)
             {
@@ -804,10 +812,6 @@ namespace Poe2TradeSearch
 
             // Config.txt 저장
             SaveConfig();
-
-            // 핫키 재등록
-            if (mAdministrator)
-                InstallRegisterHotKey();
 
             string msg = "설정이 저장되었습니다.";
             if (!mAdministrator && !useAutoClip)
@@ -907,48 +911,28 @@ namespace Poe2TradeSearch
         {
             while (mGamePadThreadRunning)
             {
+                int delay = 100;
                 try
                 {
-                    bool pressed = mConfigData.Options.GamePadEnabled && GamePad.IsLTplusButtonPressed(mConfigData.Options.GamePadButton);
+                    bool pressed = false;
+                    if (!mConfigData.Options.GamePadEnabled) delay = 1000;
+                    // 나중에 연결해도 인식하도록 계속 확인한다. 연결되지 않은 패드 조회는 느리므로 간격을 둔다.
+                    else if (!GamePad.TryGetButtonPressed(mConfigData.Options.GamePadButton, out pressed)) delay = 2000;
 
-                    if (pressed && !mGamePadLTAprevPressed)
+                    if (pressed && !mGamePadLTAprevPressed && !mPausedHotKey
+                        && Native.GetForegroundWindow().Equals(Native.FindWindow(RS.PoeClass, RS.PoeCaption)))
                     {
-                        mGamePadLTAprevPressed = true;
-
-                        if (!mPausedHotKey && Native.GetForegroundWindow().Equals(Native.FindWindow(RS.PoeClass, RS.PoeCaption)))
-                        {
-                            // 1) UI 스레드에서 Ctrl+C 전송만 (블로킹 없음)
-                            Dispatcher.Invoke(() =>
-                            {
-                                mClipboardBlock = true;
-                                System.Windows.Forms.SendKeys.SendWait("^{c}");
-                            });
-
-                            // 2) 클립보드가 채워질 때까지 대기는 백그라운드 스레드에서 (UI 안 멈춤)
-                            Thread.Sleep(300);
-
-                            // 3) UI 스레드에서 클립보드 읽기 + 파싱
-                            Dispatcher.Invoke(() =>
-                            {
-                                try
-                                {
-                                    if (System.Windows.Clipboard.ContainsText(System.Windows.TextDataFormat.UnicodeText) ||
-                                        System.Windows.Clipboard.ContainsText(System.Windows.TextDataFormat.Text))
-                                        ItemTextParser(GetClipText(System.Windows.Clipboard.ContainsText(System.Windows.TextDataFormat.UnicodeText)));
-                                }
-                                catch (Exception ex) { System.Diagnostics.Debug.WriteLine("클립보드 파싱 실패: " + ex.Message); }
-                                mClipboardBlock = false;
-                            });
-                        }
+                        Dispatcher.BeginInvoke(new Action(CopyAndSearchAsync));
                     }
-                    else if (!pressed)
-                    {
-                        mGamePadLTAprevPressed = false;
-                    }
+                    mGamePadLTAprevPressed = pressed;
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine("게임패드 확인 실패: " + ex.Message);
+                    delay = 2000;
+                }
 
-                Thread.Sleep(100);
+                Thread.Sleep(delay);
             }
         }
 

@@ -110,7 +110,8 @@ namespace Poe2TradeSearch
                 };
                 menuSite.Click += (s, a) =>
                 {
-                    System.Diagnostics.Process.Start("https://poe2tools.net/");
+                    try { Browser.Open("https://poe2tools.net/"); }
+                    catch (Exception ex) { AppLog.Write("[BROWSER] 열기 실패: " + ex.Message + "\r\n"); }
                 };
                 menuExit.Click += (s, a) =>
                 {

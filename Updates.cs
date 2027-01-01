@@ -323,7 +323,7 @@ namespace Poe2TradeSearch
                                 MessageBoxImage.Information);
 
                             if (r == MessageBoxResult.Yes)
-                                System.Diagnostics.Process.Start(url);
+                                OpenBrowser(url);
                         }
                     });
                 }

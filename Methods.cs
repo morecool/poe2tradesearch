@@ -1762,42 +1762,21 @@ namespace Poe2TradeSearch
                                     // fetch 보내기 전 강제 throttle: 거래소가 알려준 한도/차단에 맞춰 대기.
                                     WaitForRateLimit("trade-fetch-request-limit", ct);
 
-                                    HttpWebRequest request = (HttpWebRequest)WebRequest.Create(new Uri(url));
-                                    request.CookieContainer = new CookieContainer();
-                                    request.UserAgent = RS.UserAgent;
-                                    request.Timeout = mConfigData.Options.ServerTimeout * 1000;
-
-                                    try
-                                    {
-                                        using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-                                        using (StreamReader streamReader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
-                                        {
-                                            CaptureRateLimit(response);
-                                            json_result = streamReader.ReadToEnd();
-                                        }
-                                    }
-                                    catch (WebException wex)
-                                    {
-                                        // 429 등: 헤더로 차단시각 반영 후 이 페이지는 건너뛴다.
-                                        // using으로 응답을 닫아 연결 풀 고갈 방지.
-                                        using (HttpWebResponse resp = wex.Response as HttpWebResponse)
-                                        {
-                                            if (resp != null) CaptureRateLimit(resp);
-                                        }
-                                        json_result = "";
-                                    }
+                                    // 실패(429 등)하면 이 묶음은 건너뛴다. 차단 시각은 SendHTTP가 반영한다.
+                                    json_result = SendHTTP(null, url, mConfigData.Options.ServerTimeout) ?? "";
 
                                     if (json_result != "")
                                     {
                                         FetchData fetchData = Json.Deserialize<FetchData>(json_result);
-                                        for (int i = 0; i < fetchData.Result.Length; i++)
+                                        for (int i = 0; i < (fetchData?.Result?.Length ?? 0); i++)
                                         {
-                                            if (fetchData.Result[i] == null) break;
+                                            // 조회하는 사이 팔리거나 내려간 매물은 null로 온다. 뒤의 매물은 살아 있다.
+                                            if (fetchData.Result[i]?.Listing == null) continue;
                                             if (fetchData.Result[i].Listing.Price != null && fetchData.Result[i].Listing.Price.Amount > 0)
                                             {
                                                 string key = "";
                                                 string indexed = fetchData.Result[i].Listing.Indexed;
-                                                string account = fetchData.Result[i].Listing.Account.Name;
+                                                string account = fetchData.Result[i].Listing.Account?.Name ?? "";
                                                 string currency = fetchData.Result[i].Listing.Price.Currency;
                                                 double amount = fetchData.Result[i].Listing.Price.Amount;
 
@@ -1807,7 +1786,7 @@ namespace Poe2TradeSearch
                                                 UpdatePriceUi(ct, delegate ()
                                                 {
                                                     liPrice.Items.Add(String.Format("{0} {1} [{2}]",
-                                                        GetLapsedTime(indexed).PadRight(10, ' '),
+                                                        LapsedTime.Describe(indexed, DateTime.UtcNow).PadRight(10, ' '),
                                                         (amount + " " + keyName).PadRight(12, ' '),
                                                         account));
                                                 });
@@ -2259,6 +2238,14 @@ private ParserDictionary GetExchangeItem(string id)
             return body;
         }
 
+        // 등록한 키의 번호. 설정이 바뀐 뒤에도 등록했던 그대로 해제하기 위해 기억한다.
+        private readonly List<int> mHotKeyIds = new List<int>();
+
+        private void AddHotKey(int id, uint modifiers, int keycode)
+        {
+            if (Native.RegisterHotKey(mMainHwnd, id, modifiers, (uint)Math.Abs(keycode))) mHotKeyIds.Add(id);
+        }
+
         private void InstallRegisterHotKey()
         {
             mInstalledHotKey = true;
@@ -2268,7 +2255,7 @@ private ParserDictionary GetExchangeItem(string id)
             {
                 ConfigShortcut shortcut = mConfigData.Shortcuts[i];
                 if (shortcut.Keycode > 0 && (shortcut.Value ?? "") != "")
-                    Native.RegisterHotKey(mMainHwnd, 10001 + i, (uint)(shortcut.Ctrl ? 0x2 : 0x0), (uint)Math.Abs(shortcut.Keycode));
+                    AddHotKey(10001 + i, (uint)(shortcut.Ctrl ? 0x2 : 0x0), shortcut.Keycode);
             }
 
             // 커스텀 채팅 명령어: 핫키 ID 영역 20001+i 로 분리 등록
@@ -2279,32 +2266,15 @@ private ParserDictionary GetExchangeItem(string id)
                 {
                     var cc = customCmds[i];
                     if (cc != null && cc.Keycode > 0 && !string.IsNullOrEmpty(cc.Command))
-                        Native.RegisterHotKey(mMainHwnd, 20001 + i, 0x0, (uint)Math.Abs(cc.Keycode));
+                        AddHotKey(20001 + i, 0x0, cc.Keycode);
                 }
             }
         }
 
         private void RemoveRegisterHotKey()
         {
-            for (int i = 0; mConfigData.Shortcuts != null && i < mConfigData.Shortcuts.Length; i++)
-            {
-                ConfigShortcut shortcut = mConfigData.Shortcuts[i];
-                if (shortcut.Keycode > 0 && (shortcut.Value ?? "") != "")
-                    Native.UnregisterHotKey(mMainHwnd, 10001 + i);
-            }
-
-            // 커스텀 채팅 명령어 핫키 해제
-            var customCmds = mConfigData.Options?.CustomCommands;
-            if (customCmds != null)
-            {
-                for (int i = 0; i < customCmds.Length; i++)
-                {
-                    var cc = customCmds[i];
-                    if (cc != null && cc.Keycode > 0 && !string.IsNullOrEmpty(cc.Command))
-                        Native.UnregisterHotKey(mMainHwnd, 20001 + i);
-                }
-            }
-
+            foreach (int id in mHotKeyIds) Native.UnregisterHotKey(mMainHwnd, id);
+            mHotKeyIds.Clear();
             mInstalledHotKey = false;
         }
 
