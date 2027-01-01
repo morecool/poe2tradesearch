@@ -139,6 +139,8 @@ namespace Poe2TradeSearch
         private readonly AutoHide mAutoHide = new AutoHide();
         private readonly System.Diagnostics.Stopwatch mHideClock = System.Diagnostics.Stopwatch.StartNew();
         private System.Windows.Threading.DispatcherTimer mHideTimer;
+        private int mOwnClick = -1;             // 우리 창이 마지막으로 받은 클릭의 번호 (MouseHook.LeftDownCount)
+        private TimeSpan mOwnClickTime;
 
         private static int closeKeyCode = 0;
 

@@ -140,7 +140,14 @@ namespace Poe2TradeSearch
             mMainHwnd = new WindowInteropHelper(this).Handle;
             mHwndSource = HwndSource.FromHwnd(mMainHwnd);
             mHwndSource.AddHook(new HwndSourceHook(WndProc));
-            MouseHook.OwnerHwnd = mMainHwnd;
+            // 우리 창(드롭다운 목록 포함)이 받은 클릭을 기억한다
+            InputManager.Current.PreProcessInput += (s, ev) =>
+            {
+                MouseButtonEventArgs click = ev.StagingItem.Input as MouseButtonEventArgs;
+                if (click == null || click.ChangedButton != MouseButton.Left || click.ButtonState != MouseButtonState.Pressed) return;
+                mOwnClick = MouseHook.LeftDownCount;
+                mOwnClickTime = mHideClock.Elapsed;
+            };
 
             if (mAdministrator)
             {

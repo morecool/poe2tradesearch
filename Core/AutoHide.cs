@@ -25,12 +25,13 @@ namespace Poe2TradeSearch
 
         /// <param name="gameIsFront">맨 앞 창이 게임인지. 창이 바뀌는 중이라 알 수 없으면 null</param>
         /// <param name="inUse">마우스가 창 위에 있거나, 입력 중이거나, 검색 중</param>
+        /// <param name="ownClick">방금 누른 곳이 시세 창인지. 이때 게임이 앞으로 와도 사용자가 게임으로 돌아간 것이 아니다.</param>
         /// <param name="delaySeconds">0 이하면 시간으로는 숨기지 않는다</param>
-        internal bool ShouldHide(TimeSpan now, bool? gameIsFront, bool inUse, int delaySeconds)
+        internal bool ShouldHide(TimeSpan now, bool? gameIsFront, bool inUse, bool ownClick, int delaySeconds)
         {
             bool returnedToGame = gameIsFront == true && !mGameWasFront;
             if (gameIsFront.HasValue) mGameWasFront = gameIsFront.Value;
-            if (returnedToGame) return true;
+            if (returnedToGame && !ownClick) return true;
 
             if (inUse) mIdleSince = now;
             return delaySeconds > 0 && !inUse && now - mIdleSince >= TimeSpan.FromSeconds(delaySeconds);

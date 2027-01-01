@@ -2150,11 +2150,15 @@ private ParserDictionary GetExchangeItem(string id)
         }
 
         // 시세 창이 떠 있는 동안 게임(POE2) 화면 클릭 → 창 자동 숨김.
-        // 훅 처리 지연 방지 + 재진입 회피를 위해 Dispatcher로 넘겨 처리.
+        // 훅이 창보다 먼저 클릭을 알게 되므로 잠깐 기다렸다가, 우리 창이 그 클릭을 받았으면 숨기지 않는다.
         private void GameClickEvent(object sender, EventArgs e)
         {
-            Dispatcher.BeginInvoke(new Action(() =>
+            int click = MouseHook.LeftDownCount;
+            Dispatcher.BeginInvoke(new Action(async () =>
             {
+                await System.Threading.Tasks.Task.Delay(100);
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background); // 밀린 클릭부터 처리
+                if (mOwnClick >= click) return;
                 // 설정이나 알림 창이 열려 있으면(시세 창이 비활성) 함께 사라지므로 숨기지 않는다
                 if (this.Visibility == Visibility.Visible && Native.IsWindowEnabled(mMainHwnd))
                     this.Visibility = Visibility.Hidden;
@@ -2226,8 +2230,9 @@ private ParserDictionary GetExchangeItem(string id)
                 return;
             }
 
+            bool ownClick = mOwnClick == MouseHook.LeftDownCount && mHideClock.Elapsed - mOwnClickTime < TimeSpan.FromSeconds(1);
             bool inUse = mLockUpdatePrice || IsPointerOnWindow() || IsTyping();
-            if (mAutoHide.ShouldHide(mHideClock.Elapsed, IsGameInFront(), inUse, mConfigData.Options.HideDelay))
+            if (mAutoHide.ShouldHide(mHideClock.Elapsed, IsGameInFront(), inUse, ownClick, mConfigData.Options.HideDelay))
                 this.Visibility = Visibility.Hidden;
         }
 

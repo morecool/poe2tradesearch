@@ -205,7 +205,6 @@ namespace Poe2TradeSearch
 
         [DllImport("user32.dll")] internal static extern IntPtr WindowFromPoint(System.Drawing.Point point);
 
-        [DllImport("user32.dll")] internal static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
         [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr processId);
 
         [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr hWnd);
@@ -826,11 +825,11 @@ namespace Poe2TradeSearch
     {
         internal static event EventHandler MouseAction = delegate { };
 
-        // 게임(POE2) 클릭 감지 — 시세 창 자동 내림용. 훅 설치 스레드(UI)에서 발생.
+        // 게임(POE2)이 맨 앞일 때의 왼쪽 클릭. 게임 위에 뜬 시세 창을 누른 경우도 포함한다.
         internal static event EventHandler GameClicked = delegate { };
 
-        // 시세 창(자기 자신) hwnd — 이 창 위 클릭은 GameClicked 대상에서 제외
-        internal static IntPtr OwnerHwnd = IntPtr.Zero;
+        // 지금까지의 왼쪽 클릭 횟수. 시세 창이 받은 클릭인지 맞춰 보는 번호로 쓴다.
+        internal static volatile int LeftDownCount = 0;
 
         // Ctrl+휠 창고 탭 이동 on/off — 훅은 클릭 감지용으로 상시 동작하므로 휠 처리만 이 플래그로 게이트
         internal static bool CtrlWheelEnabled = false;
@@ -903,25 +902,12 @@ namespace Poe2TradeSearch
                         return new IntPtr(1);
                     }
                 }
-                else if ((MouseMessages)wParam == MouseMessages.WM_LBUTTONDOWN && OwnerHwnd != IntPtr.Zero)
+                else if ((MouseMessages)wParam == MouseMessages.WM_LBUTTONDOWN)
                 {
-                    // POE2가 포그라운드인 상태에서 시세 창이 아닌 곳(=게임 화면)을 클릭 → 시세 창 내림 신호.
-                    // 포그라운드 전환 이벤트가 아닌 클릭 자체를 신호로 쓰므로 창 표시 직후 오발동이 없다.
+                    LeftDownCount++;
+                    // 어느 창을 눌렀는지는 구독 쪽이 판단한다. 여기서 좌표로 찾으면 화면 배율이 바뀐 PC에서 시세 창 클릭을 게임 클릭으로 오인한다.
                     if (Native.GetForegroundWindow().Equals(Native.FindWindow(RS.PoeClass, RS.PoeCaption)))
-                    {
-                        try
-                        {
-                            var hookStruct = (MSLLHOOKSTRUCT)System.Runtime.InteropServices.Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
-                            IntPtr root = Native.GetAncestor(Native.WindowFromPoint(hookStruct.pt), GA_ROOT);
-                            // 드롭다운 목록·툴팁은 시세 창과 별개의 최상위 창이라 hwnd 비교만으로는 게임 클릭으로 오인한다.
-                            // 우리 창은 모두 같은 UI 스레드에서 만들어지므로 스레드로 구분한다.
-                            bool isOwnWindow = Native.GetWindowThreadProcessId(root, IntPtr.Zero)
-                                               == Native.GetWindowThreadProcessId(OwnerHwnd, IntPtr.Zero);
-                            if (!isOwnWindow)
-                                GameClicked(null, EventArgs.Empty);
-                        }
-                        catch { }
-                    }
+                        GameClicked(null, EventArgs.Empty);
                 }
                 WinMain.mMouseHookCallbackTime = DateTime.Now;
             }
@@ -929,7 +915,6 @@ namespace Poe2TradeSearch
         }
 
         private const int VK_CONTROL = 0x11;
-        private const uint GA_ROOT = 2;
 
         public class MouseEventArgs : EventArgs
         {
