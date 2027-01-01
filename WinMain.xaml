@@ -239,19 +239,19 @@
                         <Border Name="pnConditions" BorderBrush="{DynamicResource AppLine}" BorderThickness="0,1,0,0" Padding="0,9,0,0">
                             <StackPanel>
                                 <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="9"/><RowDefinition/></Grid.RowDefinitions>
                                     <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left">
                                         <CheckBox Name="ckLv" Content="아이템 레벨" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                                         <TextBox Name="tbLvMin" Width="34" Height="23" Margin="6,0,4,0" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                                         <TextBox Name="tbLvMax" Width="34" Height="23" Margin="0" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                                     </StackPanel>
-                                    <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Left" Margin="14,0,0,0" ToolTip="착용에 필요한 레벨입니다. 체크하면 이 레벨 안에서 입을 수 있는 매물만 찾습니다.">
+                                    <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Left" ToolTip="착용에 필요한 레벨입니다. 체크하면 이 레벨 안에서 입을 수 있는 매물만 찾습니다.">
                                         <CheckBox Name="ckReqLv" Content="착용 레벨" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                                         <TextBox Name="tbReqLvMin" Width="34" Height="23" Margin="6,0,4,0" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                                         <TextBox Name="tbReqLvMax" Width="34" Height="23" Margin="0" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right">
                                         <TextBlock Text="타락" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                         <ComboBox Name="cbCorrupt" Width="72" Height="24" SelectedIndex="0" SelectionChanged="tkPrice_ReSet">
                                             <ComboBoxItem>전체</ComboBoxItem>
@@ -264,12 +264,12 @@
                                         <TextBox Name="tbQualityMin" Width="34" Height="23" Margin="6,0,4,0" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                                         <TextBox Name="tbQualityMax" Width="34" Height="23" Margin="0" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                                     </StackPanel>
-                                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
                                         <CheckBox Name="ckSocket" Content="홈" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                                         <TextBox Name="tbSocketMin" Width="34" Height="23" Margin="6,0,4,0" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                                         <TextBox Name="tbSocketMax" Width="34" Height="23" Margin="0" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                                     </StackPanel>
-                                    <CheckBox Name="ckUnidentify" Grid.Row="2" Grid.Column="2" Content="미확인" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
+                                    <CheckBox Name="ckUnidentify" Grid.Row="2" Grid.Column="4" Content="미확인" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                                 </Grid>
                                 <StackPanel Orientation="Horizontal" Margin="0,11,0,0">
                                     <CheckBox Name="ckSameBase" Content="동일베이스" VerticalAlignment="Center" Margin="0,0,16,0" Click="ckSameBase_Click" ToolTip="베이스(예: 루비 반지)까지 같은 상품만 찾습니다. 끄면 같은 종류(예: 반지) 전체에서 찾습니다. 새 아이템을 복사하면 기본값으로 돌아갑니다."/>

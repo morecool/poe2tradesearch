@@ -111,6 +111,11 @@ Call "ToggleDetail" | Out-Null
 Save "3-detail"
 Call "ToggleDetail" | Out-Null
 
+# 자동 체크된 옵션이 있을 때만 자동으로 검색한다
+if (-not (Call "HasCheckedOption")) { throw "체크된 옵션을 찾지 못했습니다" }
+Call "ItemTextParser" @("아이템 종류: 반지`n아이템 희귀도: 마법`n루비 반지`n--------`n요구 사항: 레벨 8`n--------`n아이템 레벨: 20", $false) | Out-Null
+if (Call "HasCheckedOption") { throw "옵션이 없는 아이템에 체크가 남아 있습니다" }
+
 Call "ItemTextParser" @("아이템 종류: 중첩 가능 화폐`n아이템 희귀도: 화폐`n신성한 오브`n--------`n중첩 개수: 3/10`n--------`n아이템에 있는 속성 부여의 수치를 무작위로 재부여합니다.", $false) | Out-Null
 $win.FindName("tkPriceCount").Text = ""
 Call "SetPriceStatus" @("1 신성 ≈ 210.5 엑잘 = 1 신성") | Out-Null
