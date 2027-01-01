@@ -101,6 +101,7 @@
     <Compile Include="Core\AppVersion.cs" />
     <Compile Include="Core\ItemText.cs" />
     <Compile Include="Core\Json.cs" />
+    <Compile Include="Core\AutoHide.cs" />
     <Compile Include="Core\LapsedTime.cs" />
     <Compile Include="Core\LeagueName.cs" />
     <Compile Include="Core\PriceSearch.cs" />

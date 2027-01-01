@@ -51,19 +51,12 @@ namespace Poe2TradeSearch
             tkPriceInfo.Tag = tkPriceInfo.Text = "다시 검색을 누르면 시세를 찾습니다";
             AttachExactRowHandlers();
 
-            // 시세 창에 마우스가 올라가 있으면 자동 숨김 보류.
-            // hover 판정은 상태변수 대신 WPF 실시간 속성 this.IsMouseOver를 사용한다(아래 RestartHideTimer/HideTimer_Tick).
-            // → MouseEnter/Leave 이벤트 누락으로 보류 상태가 박히는(stuck) 버그를 원천 차단.
-            // MouseLeave에서는 보류가 풀렸으니 타이머만 재시작.
-            this.MouseLeave += (s, ev) => RestartHideTimer();
-
-            // 입력 필드 편집(키보드 포커스) 중에는 숨김 보류. 포커스가 창 밖으로 나가면 타이머 재시작.
-            this.IsKeyboardFocusWithinChanged += (s, ev) =>
+            // 트레이에서 다시 열 때도 숨길 시간을 처음부터 잰다
+            this.IsVisibleChanged += (s, ev) =>
             {
-                if (this.IsKeyboardFocusWithin)
-                    mHideTimer?.Stop();
-                else
-                    RestartHideTimer();
+                if (!this.IsVisible) return;
+                RestartHideTimer();
+                mAutoHide.NoteGame(IsGameInFront() ?? true);
             };
         }
 
@@ -167,23 +160,26 @@ namespace Poe2TradeSearch
                 //EventHook.EventAction += new EventHandler(WinEvent);
                 //EventHook.Start();
 
-                // 마우스 훅 상시 등록: 게임 클릭 시 시세 창 자동 숨김 + (옵션) Ctrl+휠 탭 이동
                 MouseHook.CtrlWheelEnabled = mConfigData.Options.UseCtrlWheel;
                 MouseHook.MouseAction += new EventHandler(MouseEvent);
-                MouseHook.GameClicked += new EventHandler(GameClickEvent);
-                mMouseHookCallbackTime = DateTime.Now;
-                MouseHook.Start();
-
-                DispatcherTimer timer = new DispatcherTimer();
-                timer.Interval = TimeSpan.FromMilliseconds(1000);
-                timer.Tick += new EventHandler(Timer_Tick);
-                timer.Start();
             }
 
-            // 시세 표시 후 N초 뒤 시세 창 자동 숨김 (권한 무관하게 동작). 시간은 설정값(HideDelay).
+            // 마우스 훅은 게임 화면 클릭으로 시세 창을 숨기는 데도 쓰므로 권한과 관계없이 등록한다.
+            // 게임만 관리자 권한이면 Windows가 클릭을 알려 주지 않는다.
+            MouseHook.GameClicked += new EventHandler(GameClickEvent);
+            mMouseHookCallbackTime = DateTime.Now;
+            MouseHook.Start();
+
+            DispatcherTimer timer = new DispatcherTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(1000);
+            timer.Tick += new EventHandler(Timer_Tick);
+            timer.Start();
+
+            // 게임으로 돌아가거나 지정한 시간(HideDelay)이 지나면 시세 창을 숨긴다.
             mHideTimer = new DispatcherTimer();
+            mHideTimer.Interval = TimeSpan.FromMilliseconds(200);
             mHideTimer.Tick += new EventHandler(HideTimer_Tick);
-            ApplyHideDelay();
+            mHideTimer.Start();
 
             if (!mDisableClip)
             {
@@ -565,7 +561,6 @@ namespace Poe2TradeSearch
             mPriceCts?.Cancel();
             mLockUpdatePrice = false;
             mAutoSearchTimer.Stop();
-            mHideTimer?.Stop();
             UpdatePriceThreadWorker(GetItemOptions(), null);
         }
 
@@ -626,7 +621,7 @@ namespace Poe2TradeSearch
         private void Button_Click_3(object sender, RoutedEventArgs e)
         {
             MessageBox.Show(Application.Current.MainWindow,
-                "단축키와 게임 화면 클릭으로 창 닫기는 관리자 권한이 필요합니다." + '\n'
+                "단축키는 관리자 권한이 필요합니다." + '\n'
                 + "동작하지 않으면 종료한 뒤 관리자 권한으로 다시 실행해주세요." + '\n' + '\n'
                 + "버전: " + GetFileVersion() + " (DATA." + mFilterData[0].Upddate + ")" + '\n' + '\n'
                 + "원작: https://github.com/phiDelPark/PoeTradeSearch" + '\n'
@@ -641,7 +636,7 @@ namespace Poe2TradeSearch
                 "POE2 거래소 검색"
                 );
 
-            Native.SetForegroundWindow(Native.FindWindow(RS.PoeClass, RS.PoeCaption));
+            BringGameToFront();
         }
 
         // 설정에서 바꿀 수 있으므로 지금 쓰는 키를 보여 준다. 없음으로 둔 기능은 뺀다.
@@ -691,7 +686,6 @@ namespace Poe2TradeSearch
             if (dlg.ShowDialog() == true)
             {
                 mConfigData.Options.HideDelay = dlg.HideDelay;
-                ApplyHideDelay();
                 ApplyShortcutSetting(dlg.UseAutoClip, dlg.CapturedKeycode, dlg.UseCtrl);
 
                 if (mConfigData.Options.League != dlg.League)
@@ -714,7 +708,7 @@ namespace Poe2TradeSearch
 
                 // 훅 자체는 클릭 감지용으로 상시 유지 — 휠 처리만 플래그로 on/off
                 mConfigData.Options.UseCtrlWheel = dlg.UseCtrlWheel;
-                MouseHook.CtrlWheelEnabled = dlg.UseCtrlWheel;
+                MouseHook.CtrlWheelEnabled = mAdministrator && dlg.UseCtrlWheel;
 
                 mConfigData.Options.Browser = Browser.SelectedId = dlg.BrowserId;
 
@@ -884,10 +878,8 @@ namespace Poe2TradeSearch
             {
                 if (mInstalledHotKey)
                     RemoveRegisterHotKey();
-
-                if (mConfigData.Options.UseCtrlWheel)
-                    MouseHook.Stop();
             }
+            MouseHook.Stop();
         }
 
         private bool mGamePadLTAprevPressed = false;

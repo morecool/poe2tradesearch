@@ -1277,9 +1277,9 @@ namespace Poe2TradeSearch
                         mAutoSearchTimer.Stop();
                         mAutoSearchTimerCount = 0;
 
-                        // 이전 검색의 5초 자동 숨김 타이머도 멈춘다.
-                        // (안 멈추면 새 결과가 뜨기 전에 창이 사라짐. RestartHideTimer가 새 결과 표시 후 다시 시작)
-                        mHideTimer?.Stop();
+                        // 이전 아이템부터 잰 시간으로 새 결과가 사라지지 않게 한다.
+                        RestartHideTimer();
+                        mAutoHide.NoteGame(IsGameInFront() ?? true);
 
                         // 장비에 자동 체크된 옵션이 없으면 시세가 의미 없으므로 사용자가 고른 뒤 검색하게 한다.
                         // 고유(이름)와 경로석(등급)은 옵션이 없어도 조건이 분명하고, 미확인은 고를 옵션이 없다.
@@ -1679,7 +1679,7 @@ namespace Poe2TradeSearch
                         liPrice.Items.Clear();
                         liPrice.Items.Add(msg);
                     }
-                    // 시세 표시 완료 → 자동 숨김 타이머 시작/재시작
+                    // 결과가 나온 때부터 숨길 시간을 잰다
                     RestartHideTimer();
                 });
             }
@@ -1952,9 +1952,6 @@ namespace Poe2TradeSearch
                     : "요청 속도 조절 중 — " + shown + "초 대기";
                 UpdatePriceUi(ct, delegate ()
                 {
-                    // 속도 조절/제한 대기 중에는 자동 숨김 타이머를 멈춰 창이 닫히지 않게 한다.
-                    // 검색 완료 후 UpdatePrice finally의 RestartHideTimer가 HideDelay로 다시 시작한다.
-                    mHideTimer?.Stop();
                     show(label);
                 });
 
@@ -2064,7 +2061,8 @@ private ParserDictionary GetExchangeItem(string id)
 
         private void Timer_Tick(object sender, EventArgs e)
         {
-            if (Native.GetForegroundWindow().Equals(Native.FindWindow(RS.PoeClass, RS.PoeCaption)))
+            // 단축키는 관리자 권한에서만 쓴다
+            if (mAdministrator && Native.GetForegroundWindow().Equals(Native.FindWindow(RS.PoeClass, RS.PoeCaption)))
             {
                 if (!mInstalledHotKey)
                     InstallRegisterHotKey();
@@ -2108,11 +2106,9 @@ private ParserDictionary GetExchangeItem(string id)
         {
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (this.Visibility == Visibility.Visible)
-                {
-                    mHideTimer.Stop();
+                // 설정이나 알림 창이 열려 있으면(시세 창이 비활성) 함께 사라지므로 숨기지 않는다
+                if (this.Visibility == Visibility.Visible && Native.IsWindowEnabled(mMainHwnd))
                     this.Visibility = Visibility.Hidden;
-                }
             }));
         }
 
@@ -2135,58 +2131,54 @@ private ParserDictionary GetExchangeItem(string id)
             return sCurrencyShortNames.TryGetValue(name, out result) ? result : name;
         }
 
-        // 시세 표시가 끝났을 때 호출 → 자동 숨김 타이머를 처음부터 다시 시작.
-        // (새 Ctrl+C 검색마다 호출되어 5초 카운트가 초기화됨)
+        // 숨길 시간을 처음부터 다시 잰다 (새 검색, 시세 표시가 끝났을 때).
         private void RestartHideTimer()
         {
-            if (mHideTimer == null) return;
-            mHideTimer.Stop();
-            if (mTooManyConditions) return; // 옵션을 고칠 시간을 준다
-            // HideDelay <= 0 이면 자동 숨김 비활성
-            if (mConfigData.Options.HideDelay <= 0) return;
-            // 시세 창이 떠 있고, 마우스가 창 위에 없고, 키보드 입력 중(입력 필드 편집)이 아닐 때만 카운트 시작.
-            // hover 판정은 실시간 속성 this.IsMouseOver 사용(상태변수 stuck 방지).
-            bool canStart = this.Visibility == Visibility.Visible && !this.IsMouseOver && !this.IsKeyboardFocusWithin;
-            if (canStart)
-                mHideTimer.Start();
+            mAutoHide.Restart(mHideClock.Elapsed);
         }
 
-        // 설정의 HideDelay 값을 타이머 간격에 반영. 0 이하면 멈춤(자동 숨김 끔).
-        private void ApplyHideDelay()
+        // 앱이 직접 게임을 앞으로 보낼 때 쓴다. 사용자가 게임으로 돌아간 것이 아니므로 시세 창을 숨기지 않는다.
+        private void BringGameToFront()
         {
-            if (mHideTimer == null) return;
-            int sec = mConfigData.Options.HideDelay;
-            if (sec <= 0)
-            {
-                mHideTimer.Stop();
-                return;
-            }
-            mHideTimer.Interval = TimeSpan.FromSeconds(sec);
+            Native.SetForegroundWindow(Native.FindWindow(RS.PoeClass, RS.PoeCaption));
+            mAutoHide.NoteGame(true);
         }
 
-        private static bool IsAnyDropDownOpen(DependencyObject parent)
+        // 맨 앞 창이 게임인지. 창이 바뀌는 순간에는 맨 앞 창이 없어 null.
+        private static bool? IsGameInFront()
         {
-            foreach (object child in LogicalTreeHelper.GetChildren(parent))
-            {
-                if (child is ComboBox combo && combo.IsDropDownOpen) return true;
-                if (child is DependencyObject node && IsAnyDropDownOpen(node)) return true;
-            }
-            return false;
+            IntPtr front = Native.GetForegroundWindow();
+            if (front == IntPtr.Zero) return null;
+            return front == Native.FindWindow(RS.PoeClass, RS.PoeCaption);
         }
 
-        // 5초 경과 → 시세 창 숨김. 단 마우스가 창 위에 있으면 보류.
+        // 드롭다운 목록과 툴팁은 별도 창이므로 같은 스레드의 창인지로 판단한다.
+        private bool IsPointerOnWindow()
+        {
+            IntPtr hwnd = Native.WindowFromPoint(System.Windows.Forms.Cursor.Position);
+            return hwnd != IntPtr.Zero && Native.GetWindowThreadProcessId(hwnd, IntPtr.Zero)
+                   == Native.GetWindowThreadProcessId(mMainHwnd, IntPtr.Zero);
+        }
+
+        // 게임이 앞에 있어도 WPF의 포커스는 남아 있을 수 있으므로 맨 앞 창도 함께 본다.
+        private bool IsTyping()
+        {
+            return System.Windows.Input.Keyboard.FocusedElement is TextBox && Native.GetForegroundWindow() == mMainHwnd;
+        }
+
         private void HideTimer_Tick(object sender, EventArgs e)
         {
-            mHideTimer.Stop();
-            // hover/입력 중이면 숨기지 않음 (보류 풀리면 MouseLeave/포커스 변경에서 재시작)
-            if (this.IsMouseOver || this.IsKeyboardFocusWithin) return;
-            // 드롭다운 목록은 별도 창이라 위 판정에서 빠질 수 있다. 닫힐 때까지 다시 센다.
-            if (IsAnyDropDownOpen(this))
+            if (this.Visibility != Visibility.Visible) return;
+
+            // 설정이나 알림 창이 열려 있으면 시세 창이 비활성 상태다. 숨기면 그 창까지 사라진다.
+            if (!Native.IsWindowEnabled(mMainHwnd))
             {
-                mHideTimer.Start();
+                RestartHideTimer();
                 return;
             }
-            if (this.Visibility == Visibility.Visible)
+
+            bool inUse = mLockUpdatePrice || IsPointerOnWindow() || IsTyping();
+            if (mAutoHide.ShouldHide(mHideClock.Elapsed, IsGameInFront(), inUse, mConfigData.Options.HideDelay))
                 this.Visibility = Visibility.Hidden;
         }
 
@@ -2402,7 +2394,7 @@ private ParserDictionary GetExchangeItem(string id)
                                     MessageBox.Show(Application.Current.MainWindow, "프로그램 동작을 다시 시작합니다.", "POE 거래소 검색");
                                 }
 
-                                Native.SetForegroundWindow(findHwnd);
+                                BringGameToFront();
                             }
                             else if (valueLower == "{close}")
                             {

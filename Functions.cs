@@ -201,6 +201,8 @@ namespace Poe2TradeSearch
 
         [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
 
+        [DllImport("user32.dll")] internal static extern bool IsWindowEnabled(IntPtr hWnd);
+
         [DllImport("user32.dll")] internal static extern IntPtr WindowFromPoint(System.Drawing.Point point);
 
         [DllImport("user32.dll")] internal static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
@@ -781,7 +783,7 @@ namespace Poe2TradeSearch
         private void ForegroundMessage(string message, string caption, MessageBoxButton button, MessageBoxImage icon)
         {
             MessageBox.Show(Application.Current.MainWindow, message, caption, button, icon);
-            Native.SetForegroundWindow(Native.FindWindow(RS.PoeClass, RS.PoeCaption));
+            BringGameToFront();
         }
     }
 

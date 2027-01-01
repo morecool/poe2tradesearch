@@ -133,8 +133,9 @@ namespace Poe2TradeSearch
         private bool mDisableClip = false;
         private bool mAdministrator = false;
 
-        // 시세 표시 후 일정 시간 뒤 시세 창 자동 숨김용
-        // (hover 보류는 상태변수 대신 WinMain의 실시간 this.IsMouseOver로 판정 — stuck 방지)
+        // 게임으로 돌아가거나 지정한 시간이 지나면 시세 창을 숨긴다 (Methods.cs의 HideTimer_Tick)
+        private readonly AutoHide mAutoHide = new AutoHide();
+        private readonly System.Diagnostics.Stopwatch mHideClock = System.Diagnostics.Stopwatch.StartNew();
         private System.Windows.Threading.DispatcherTimer mHideTimer;
 
         private static int closeKeyCode = 0;
