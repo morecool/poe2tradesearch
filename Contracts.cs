@@ -140,7 +140,7 @@ namespace Poe2TradeSearch
                         new ConfigShortcut { Keycode = 113, Ctrl = false, Value = "{ENTER}/hideout{ENTER}" },
                         new ConfigShortcut { Keycode = 116, Ctrl = false, Value = "{ENTER}/remaining{ENTER}" }
                     },
-                    Version = new string[] { "0.5.23.6", "0.5.23.6" }
+                    Version = new string[] { "0.5.23.7", "0.5.23.7" }
                 };
             }
         }
@@ -209,7 +209,7 @@ namespace Poe2TradeSearch
                 return true;
             }
 
-            // 장비를 복사했을 때 옵션을 체크하는 방식 (AutoCheckMode). 0=추천 순서, 1=희소성 순서, 2=모두 체크
+            // 장비를 복사했을 때 옵션을 체크하는 방식 (AutoCheckMode). 0=추천 순서, 1=희소성 순서, 2=지정 목록 순서, 3=항상 모두 선택
             [DataMember(Name = "auto_check_mode")]
             internal int AutoCheckMode = 0;
 

@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace Poe2TradeSearch
 {
     /// <summary>자동 체크 방식. 숫자는 설정 파일(auto_check_mode)에 저장된다.</summary>
-    internal enum AutoCheckMode { Recommended = 0, Rarity = 1, All = 2 }
+    internal enum AutoCheckMode { Recommended = 0, Rarity = 1, Listed = 2, All = 3 }
 
     /// <summary>옵션 줄의 종류. 화면에 보이는 순서이기도 하다.</summary>
     internal enum OptionKind { TotalDps, Dps, Implicit, Prefix, Suffix, Other, Property, Empty }
@@ -44,6 +44,10 @@ namespace Poe2TradeSearch
         internal const int MaxPicks = 6;
         internal const int PerAffix = 3;
 
+        // 총 DPS에 이미 들어 있는 무기 옵션. 총 DPS를 체크하면 따로 체크하지 않는다.
+        private static readonly string[] sDpsTexts = { "물리 피해 #% 증가", "물리 피해 #~# 추가", "화염 피해 #~# 추가", "냉기 피해 #~# 추가", "번개 피해 #~# 추가", "카오스 피해 #~# 추가", "공격 속도 #% 증가" };
+        private readonly HashSet<string> mDpsKeys;
+
         private sealed class Option
         {
             internal bool IsSuffix;
@@ -70,6 +74,8 @@ namespace Poe2TradeSearch
         {
             string[] texts = data.Texts.Select(t => t[language]).ToArray();
             string[] keys = texts.Select(KeyOf).ToArray();
+
+            mDpsKeys = new HashSet<string>(keys.Where((k, i) => sDpsTexts.Contains(data.Texts[i][0])));
 
             Dictionary<string, Group> groups = new Dictionary<string, Group>();
             foreach (AutoCheckData.GroupData g in data.Groups)
@@ -130,6 +136,9 @@ namespace Poe2TradeSearch
             List<int> found = cls.Pools.Select(p => mods.Count(r => FindOption(p, r) != null)).ToList();
             List<Dictionary<string, List<Option>>> pools = cls.Pools.Where((p, i) => found[i] == found.Max()).ToList();
 
+            // 공격 무기의 가격은 피해 옵션 하나하나보다 총 DPS가 정한다.
+            OptionRow dps = cls.Group.UseDps ? rows.FirstOrDefault(r => r.Kind == OptionKind.TotalDps) : null;
+
             Dictionary<string, AutoCheckPick> byKey = new Dictionary<string, AutoCheckPick>();
             foreach (OptionRow row in mods)
             {
@@ -145,7 +154,11 @@ namespace Poe2TradeSearch
 
                 int stage;
                 if (!cls.Group.Stages.TryGetValue(key, out stage)) stage = row.IsResistance ? 2 : 0;
-                if (stage == 0 && (mode == AutoCheckMode.Recommended || options.Count == 0 || cls.Group.Skip.Contains(key))) continue;
+                if (mode == AutoCheckMode.All)
+                {
+                    if (dps != null && mDpsKeys.Contains(key)) continue;
+                }
+                else if (stage == 0 && (mode == AutoCheckMode.Recommended || options.Count == 0 || cls.Group.Skip.Contains(key))) continue;
 
                 int score = stage;
                 if (row.TierCount >= 3)
@@ -174,14 +187,12 @@ namespace Poe2TradeSearch
                 pick.TierRatio = 0.5;
             }
 
-            // 하위 1/3 등급의 보조 옵션은 자리가 남아도 체크하지 않는다.
+            // 하위 1/3 등급의 보조 옵션은 자리가 남아도 체크하지 않는다. 모두 선택할 때는 넣되, 단계표에 없는 옵션을 맨 뒤에 둔다.
             IEnumerable<AutoCheckPick> sorted = mode == AutoCheckMode.Rarity
                 ? picks.Where(p => p.Score >= (p.Stage > 0 ? 1 : 0)).OrderBy(p => p.Chance).ThenByDescending(p => p.Score)
-                : picks.Where(p => p.Score > 0).OrderByDescending(p => p.Score).ThenByDescending(p => p.Stage).ThenBy(p => p.TierRatio).ThenBy(p => p.Chance);
+                : picks.Where(p => p.Score > 0 || mode == AutoCheckMode.All).OrderBy(p => mode == AutoCheckMode.All && p.Stage == 0).ThenByDescending(p => p.Score).ThenByDescending(p => p.Stage).ThenBy(p => p.TierRatio).ThenBy(p => p.Chance);
             List<AutoCheckPick> result = sorted.ToList();
 
-            // 공격 무기의 가격은 피해 옵션 하나하나보다 총 DPS가 정한다.
-            OptionRow dps = cls.Group.UseDps ? rows.FirstOrDefault(r => r.Kind == OptionKind.TotalDps) : null;
             if (dps != null)
             {
                 AutoCheckPick pick = new AutoCheckPick { Kind = OptionKind.Prefix, Stage = 3, Score = 3 };

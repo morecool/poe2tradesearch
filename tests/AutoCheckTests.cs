@@ -131,11 +131,30 @@ namespace Poe2TradeSearch.Tests
         }
 
         [Fact]
+        public void 모두_선택은_등급과_단계표에_상관없이_전부_고른다()
+        {
+            OptionRow[] rows = { S("알 수 없는 옵션", 1), S("힘 +5", 8), S("능력치 요구사항 35% 감소", 1), P("마나 최대치 +12", 9), P("이동 속도 35% 증가", 1),
+                S("화염 저항 +40%", 2), S("냉기 저항 +30%", 4), Row(OptionKind.Implicit, "고정") };
+            string[] all = sKo.Rank(rows, "armour.boots", AutoCheckMode.All).Select(p => string.Join("+", p.Rows.Select(r => r.Text))).ToArray();
+            Assert.Equal(new[] { "이동 속도 35% 증가", "화염 저항 +40%+냉기 저항 +30%", "힘 +5" }, all.Take(3)); // 표에 없는 옵션은 뒤로 가서 먼저 빠진다
+            Assert.Equal(new[] { "능력치 요구사항 35% 감소", "마나 최대치 +12", "알 수 없는 옵션" }, all.Skip(3).OrderBy(x => x, StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void 모두_선택도_총_DPS에_든_피해_옵션은_따로_고르지_않는다()
+        {
+            OptionRow dps = new OptionRow { Kind = OptionKind.TotalDps, Text = "총 DPS" };
+            OptionRow[] mods = { P("물리 피해 11~20 추가", 5), P("물리 피해 100% 증가", 3), S("공격 속도 10% 증가", 3), S("힘 +5", 8), S("처치한 적 하나당 생명력 5 획득", 3) };
+            Assert.Equal(3, sKo.Rank(mods.Concat(new[] { dps }).ToList(), "weapon.twosword", AutoCheckMode.All).Count);
+            Assert.Equal(5, sKo.Rank(mods, "weapon.twosword", AutoCheckMode.All).Count); // 총 DPS 줄이 없으면 모두 고른다
+        }
+
+        [Fact]
         public void 접두어_접미어_표시가_없으면_자료로_구분한다()
         {
             OptionRow speed = Row(OptionKind.Other, "이동 속도 35% 증가"), res = Row(OptionKind.Other, "화염 저항 +40%"), rarity = Row(OptionKind.Other, "발견하는 아이템 희귀도 15% 증가");
-            sKo.Rank(new[] { speed, res }, "armour.boots", AutoCheckMode.All);
-            sKo.Rank(new[] { rarity }, "accessory.ring", AutoCheckMode.All);
+            sKo.Rank(new[] { speed, res }, "armour.boots", AutoCheckMode.Listed);
+            sKo.Rank(new[] { rarity }, "accessory.ring", AutoCheckMode.Listed);
             Assert.Equal(new[] { OptionKind.Prefix, OptionKind.Suffix, OptionKind.Other }, new[] { speed.Kind, res.Kind, rarity.Kind }); // 희귀도는 양쪽에 다 있다
         }
 

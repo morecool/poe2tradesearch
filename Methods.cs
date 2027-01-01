@@ -714,8 +714,9 @@ namespace Poe2TradeSearch
                     List<Itemfilter> itemfilters = new List<Itemfilter>();          // 화면의 줄과 번호가 같다
                     List<ParsedRow> parsedRows = new List<ParsedRow>();
                     List<AutoCheckPick> autoPicks = new List<AutoCheckPick>();      // 자동으로 체크한 조건 (중요한 순서)
+                    List<AutoCheckPick> trimPicks = autoPicks;                      // 한도를 넘으면 뒤에서부터 뺄 조건
 
-                    // 등급과 드문 정도를 아는 마법·희귀 장비만 중요도 순서로 고른다. 나머지는 예전처럼 정해진 옵션을 모두 체크한다.
+                    // 등급과 드문 정도를 아는 마법·희귀 장비만 중요도 순서로 고른다. 나머지는 지정 목록(Parser.txt의 checked)에 있는 옵션을 체크한다.
                     AutoCheckMode checkMode = (AutoCheckMode)mConfigData.Options.AutoCheckMode;
                     List<KeyValuePair<string, double>> waystoneProps = new List<KeyValuePair<string, double>>(); // (클립보드 라벨, 값)
 
@@ -1100,15 +1101,18 @@ namespace Poe2TradeSearch
                         List<OptionRow> options = parsedRows.ConvertAll(r => r.Option);
                         bool canRank = autoCheck != null && autoCheck.Knows(checkClass) && !is_unIdentify && (rarity_id == "rare" || rarity_id == "magic");
                         List<AutoCheckPick> ranked = canRank ? autoCheck.Rank(options, checkClass, checkMode) : new List<AutoCheckPick>();
-                        if (!canRank) checkMode = AutoCheckMode.All;
-                        if (checkMode == AutoCheckMode.All) ranked.Clear(); // 접두어·접미어 구분과 등급 수만 쓴다
-                        autoPicks = AutoCheck.Select(ranked);
+                        if (!canRank) checkMode = AutoCheckMode.Listed;
+                        if (checkMode == AutoCheckMode.Listed) ranked.Clear(); // 접두어·접미어 구분과 등급 수만 쓴다
+                        autoPicks = checkMode == AutoCheckMode.All ? ranked : AutoCheck.Select(ranked);
+                        // 지정 목록은 총 DPS 대신 피해 옵션을 체크하므로, 피해 옵션도 뺄 수 있게 총 DPS 없이 순서를 매긴다.
+                        trimPicks = canRank && checkMode == AutoCheckMode.Listed
+                            ? autoCheck.Rank(options.FindAll(o => o.Kind != OptionKind.TotalDps), checkClass, AutoCheckMode.All) : autoPicks;
 
                         foreach (OptionRow option in AutoCheck.Arrange(options, ranked, 10))
                         {
                             ParsedRow row = parsedRows.Find(r => r.Option == option);
                             row.Index = itemfilters.Count;
-                            FillOptionRow(row, checkMode == AutoCheckMode.All);
+                            FillOptionRow(row, checkMode == AutoCheckMode.Listed);
                             itemfilters.Add(row.Filter);
                         }
                     }
@@ -1155,7 +1159,7 @@ namespace Poe2TradeSearch
                                 ((CheckBox)this.FindName("tbOpt" + i + "_2")).IsChecked = isTabletUses;
                                 itemfilters[i].disabled = !isTabletUses;
                             }
-                            else if (checkMode == AutoCheckMode.All && cate_ids[0] != "" && ((ComboBox)this.FindName("cbOpt" + i)).SelectedIndex > -1)
+                            else if (checkMode == AutoCheckMode.Listed && cate_ids[0] != "" && ((ComboBox)this.FindName("cbOpt" + i)).SelectedIndex > -1)
                             {
                                 if ((string)((ComboBox)this.FindName("cbOpt" + i)).SelectedValue != RS.lFilterType["crafted"]
                                     && (isTabletUses || (mConfigData.Options.AutoCheckUnique && rarity_id == "unique")
@@ -1302,8 +1306,8 @@ namespace Poe2TradeSearch
 
                     // 자동으로 체크한 조건이 거래소 한도를 넘으면 덜 중요한 것부터 뺀다.
                     bool hasUnknownStat;
-                    for (int i = autoPicks.Count - 1; i > 0 && TradeQuery.EstimateScore(BuildQuery(GetItemOptions(), out hasUnknownStat)) > TradeQuery.ScoreLimit; i--)
-                        SetPickChecked(parsedRows, autoPicks[i], false);
+                    for (int i = trimPicks.Count - 1; i > 0 && TradeQuery.EstimateScore(BuildQuery(GetItemOptions(), out hasUnknownStat)) > TradeQuery.ScoreLimit; i--)
+                        SetPickChecked(parsedRows, trimPicks[i], false);
 
                     bdDetail.Visibility = is_detail ? Visibility.Visible : Visibility.Collapsed;
                     UpdateOptionRows();

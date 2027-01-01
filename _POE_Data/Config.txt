@@ -20,5 +20,5 @@
 			{"keycode":116,"ctrl":false,"value":"{ENTER}/remaining{ENTER}","Detail":"남은 몬스터 수 (F5)"}
 		],
 
-	"version":[ "0.5.23.6", "0.5.23.6" ]
+	"version":[ "0.5.23.7", "0.5.23.7" ]
 }

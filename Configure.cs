@@ -129,7 +129,7 @@ namespace Poe2TradeSearch
 
         // 옵션 줄 → 거래소 stat. 0 = 한국어, 1 = 영어. 데이터를 읽기 전에는 null.
         private StatMatcher[] mStatMatchers = new StatMatcher[2];
-        // 어떤 옵션을 먼저 체크할지. 자료 파일이 없으면 null이고, 그때는 정해진 옵션을 모두 체크한다.
+        // 어떤 옵션을 먼저 체크할지. 자료 파일이 없으면 null이고, 그때는 지정 목록에 있는 옵션을 체크한다.
         private readonly AutoCheck[] mAutoChecks = new AutoCheck[2];
 
         private bool mDisableClip = false;
