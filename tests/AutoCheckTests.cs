@@ -16,7 +16,7 @@ namespace Poe2TradeSearch.Tests
         private static OptionRow S(string text, int tier = 0, string mod = "") { return Row(OptionKind.Suffix, text, tier, mod); }
         private static OptionRow Row(OptionKind kind, string text, int tier = 0, string mod = "")
         {
-            return new OptionRow { Kind = kind, Text = text, Tier = tier, ModText = mod == "" ? text : mod, ResistanceCount = !text.Contains("저항 +") ? 0 : text.StartsWith("모든 원소") ? 3 : text.Contains(" 및 ") ? 2 : 1 };
+            return new OptionRow { Kind = kind, Text = text, Tier = tier, ModText = mod == "" ? text : mod, ElementalCount = !text.Contains("저항 +") || text.StartsWith("카오스") ? 0 : text.StartsWith("모든 원소") ? 3 : 1, ChaosCount = text.Contains("카오스 저항 +") ? 1 : 0 };
         }
 
         private static string[] Picked(string itemClass, AutoCheckMode mode, params OptionRow[] rows)
@@ -36,20 +36,30 @@ namespace Poe2TradeSearch.Tests
         }
 
         [Fact]
-        public void 저항은_합쳐서_한_조건으로_센다()
+        public void 원소_저항은_합치고_카오스_저항은_따로_앞에_둔다()
         {
-            Assert.Equal(new[] { "생명력 최대치 +143", "화염 저항 +40%+냉기 저항 +30%+카오스 저항 +20%" },
+            Assert.Equal(new[] { "생명력 최대치 +143", "카오스 저항 +20%", "화염 저항 +40%+냉기 저항 +30%" },
                 Picked("accessory.belt", AutoCheckMode.Recommended, P("생명력 최대치 +143", 1), S("화염 저항 +40%", 2), S("냉기 저항 +30%", 4), S("카오스 저항 +20%", 2)));
         }
 
         [Fact]
-        public void 두_저항이_한_줄인_옵션도_합계로_찾는다()
+        public void 원소와_카오스가_한_줄이면_양쪽_합계에_모두_넣는다()
         {
-            List<AutoCheckPick> picks = sKo.Rank(new[] { S("화염 저항 +38%"), S("냉기 및 카오스 저항 +15%") }, "armour.helmet", AutoCheckMode.Recommended);
-            Assert.Equal(2, Assert.Single(picks).Rows.Count);
-            Assert.True(picks[0].NeedsTotal);
+            OptionRow fire = S("화염 저항 +38%"), both = S("냉기 및 카오스 저항 +15%");
+            List<AutoCheckPick> picks = sKo.Rank(new[] { fire, both }, "armour.helmet", AutoCheckMode.Recommended);
+            Assert.Equal(2, picks.Count);
+            Assert.Equal(new[] { both }, picks[0].Rows); // 카오스
+            Assert.Equal(new[] { fire, both }, picks[1].Rows);
+            Assert.All(picks, p => Assert.True(p.NeedsTotal));
+            Assert.Equal(new[] { both, fire }, AutoCheck.Arrange(new[] { fire, both }, picks, 10));
+        }
+
+        [Fact]
+        public void 저항이_하나뿐이면_합계로_찾지_않는다()
+        {
             Assert.True(sKo.Rank(new[] { S("모든 원소 저항 +15%") }, "accessory.ring", AutoCheckMode.Recommended)[0].NeedsTotal);
             Assert.False(sKo.Rank(new[] { S("화염 저항 +38%") }, "armour.helmet", AutoCheckMode.Recommended)[0].NeedsTotal);
+            Assert.All(sKo.Rank(new[] { S("화염 저항 +38%"), S("카오스 저항 +20%") }, "armour.helmet", AutoCheckMode.Recommended), p => Assert.False(p.NeedsTotal));
         }
 
         [Fact]

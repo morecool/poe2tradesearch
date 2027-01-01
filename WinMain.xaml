@@ -89,7 +89,7 @@
                             <CheckBox Name="tbOpt0_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt0" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt0" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt0_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <CheckBox Name="tbOpt0_3" Grid.Column="3" VerticalAlignment="Center" Tag="0" Visibility="Hidden" ToolTip="체크하면 저항을 종류와 관계없이 합산해서 찾습니다"/>
+                            <CheckBox Name="tbOpt0_3" Grid.Column="3" VerticalAlignment="Center" Tag="0" Visibility="Hidden" ToolTip="체크하면 원소 저항과 카오스 저항을 각각 합산해서 찾습니다"/>
                             <TextBlock Name="tbOpt0_T" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccent}"/>
                             <TextBox Name="tbOpt0_0" Grid.Column="5" Width="48" Height="23" HorizontalAlignment="Left" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                             <TextBox Name="tbOpt0_1" Grid.Column="6" Height="23" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
@@ -105,7 +105,7 @@
                             <CheckBox Name="tbOpt1_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt1" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt1" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt1_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <CheckBox Name="tbOpt1_3" Grid.Column="3" VerticalAlignment="Center" Tag="1" Visibility="Hidden" ToolTip="체크하면 저항을 종류와 관계없이 합산해서 찾습니다"/>
+                            <CheckBox Name="tbOpt1_3" Grid.Column="3" VerticalAlignment="Center" Tag="1" Visibility="Hidden" ToolTip="체크하면 원소 저항과 카오스 저항을 각각 합산해서 찾습니다"/>
                             <TextBlock Name="tbOpt1_T" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccent}"/>
                             <TextBox Name="tbOpt1_0" Grid.Column="5" Width="48" Height="23" HorizontalAlignment="Left" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                             <TextBox Name="tbOpt1_1" Grid.Column="6" Height="23" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
@@ -121,7 +121,7 @@
                             <CheckBox Name="tbOpt2_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt2" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt2" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt2_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <CheckBox Name="tbOpt2_3" Grid.Column="3" VerticalAlignment="Center" Tag="2" Visibility="Hidden" ToolTip="체크하면 저항을 종류와 관계없이 합산해서 찾습니다"/>
+                            <CheckBox Name="tbOpt2_3" Grid.Column="3" VerticalAlignment="Center" Tag="2" Visibility="Hidden" ToolTip="체크하면 원소 저항과 카오스 저항을 각각 합산해서 찾습니다"/>
                             <TextBlock Name="tbOpt2_T" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccent}"/>
                             <TextBox Name="tbOpt2_0" Grid.Column="5" Width="48" Height="23" HorizontalAlignment="Left" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                             <TextBox Name="tbOpt2_1" Grid.Column="6" Height="23" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
@@ -137,7 +137,7 @@
                             <CheckBox Name="tbOpt3_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt3" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt3" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt3_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <CheckBox Name="tbOpt3_3" Grid.Column="3" VerticalAlignment="Center" Tag="3" Visibility="Hidden" ToolTip="체크하면 저항을 종류와 관계없이 합산해서 찾습니다"/>
+                            <CheckBox Name="tbOpt3_3" Grid.Column="3" VerticalAlignment="Center" Tag="3" Visibility="Hidden" ToolTip="체크하면 원소 저항과 카오스 저항을 각각 합산해서 찾습니다"/>
                             <TextBlock Name="tbOpt3_T" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccent}"/>
                             <TextBox Name="tbOpt3_0" Grid.Column="5" Width="48" Height="23" HorizontalAlignment="Left" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                             <TextBox Name="tbOpt3_1" Grid.Column="6" Height="23" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
@@ -153,7 +153,7 @@
                             <CheckBox Name="tbOpt4_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt4" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt4" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt4_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <CheckBox Name="tbOpt4_3" Grid.Column="3" VerticalAlignment="Center" Tag="4" Visibility="Hidden" ToolTip="체크하면 저항을 종류와 관계없이 합산해서 찾습니다"/>
+                            <CheckBox Name="tbOpt4_3" Grid.Column="3" VerticalAlignment="Center" Tag="4" Visibility="Hidden" ToolTip="체크하면 원소 저항과 카오스 저항을 각각 합산해서 찾습니다"/>
                             <TextBlock Name="tbOpt4_T" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccent}"/>
                             <TextBox Name="tbOpt4_0" Grid.Column="5" Width="48" Height="23" HorizontalAlignment="Left" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                             <TextBox Name="tbOpt4_1" Grid.Column="6" Height="23" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
@@ -169,7 +169,7 @@
                             <CheckBox Name="tbOpt5_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt5" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt5" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt5_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <CheckBox Name="tbOpt5_3" Grid.Column="3" VerticalAlignment="Center" Tag="5" Visibility="Hidden" ToolTip="체크하면 저항을 종류와 관계없이 합산해서 찾습니다"/>
+                            <CheckBox Name="tbOpt5_3" Grid.Column="3" VerticalAlignment="Center" Tag="5" Visibility="Hidden" ToolTip="체크하면 원소 저항과 카오스 저항을 각각 합산해서 찾습니다"/>
                             <TextBlock Name="tbOpt5_T" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccent}"/>
                             <TextBox Name="tbOpt5_0" Grid.Column="5" Width="48" Height="23" HorizontalAlignment="Left" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                             <TextBox Name="tbOpt5_1" Grid.Column="6" Height="23" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
@@ -185,7 +185,7 @@
                             <CheckBox Name="tbOpt6_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt6" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt6" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt6_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <CheckBox Name="tbOpt6_3" Grid.Column="3" VerticalAlignment="Center" Tag="6" Visibility="Hidden" ToolTip="체크하면 저항을 종류와 관계없이 합산해서 찾습니다"/>
+                            <CheckBox Name="tbOpt6_3" Grid.Column="3" VerticalAlignment="Center" Tag="6" Visibility="Hidden" ToolTip="체크하면 원소 저항과 카오스 저항을 각각 합산해서 찾습니다"/>
                             <TextBlock Name="tbOpt6_T" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccent}"/>
                             <TextBox Name="tbOpt6_0" Grid.Column="5" Width="48" Height="23" HorizontalAlignment="Left" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                             <TextBox Name="tbOpt6_1" Grid.Column="6" Height="23" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
@@ -201,7 +201,7 @@
                             <CheckBox Name="tbOpt7_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt7" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt7" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt7_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <CheckBox Name="tbOpt7_3" Grid.Column="3" VerticalAlignment="Center" Tag="7" Visibility="Hidden" ToolTip="체크하면 저항을 종류와 관계없이 합산해서 찾습니다"/>
+                            <CheckBox Name="tbOpt7_3" Grid.Column="3" VerticalAlignment="Center" Tag="7" Visibility="Hidden" ToolTip="체크하면 원소 저항과 카오스 저항을 각각 합산해서 찾습니다"/>
                             <TextBlock Name="tbOpt7_T" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccent}"/>
                             <TextBox Name="tbOpt7_0" Grid.Column="5" Width="48" Height="23" HorizontalAlignment="Left" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                             <TextBox Name="tbOpt7_1" Grid.Column="6" Height="23" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
@@ -217,7 +217,7 @@
                             <CheckBox Name="tbOpt8_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt8" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt8" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt8_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <CheckBox Name="tbOpt8_3" Grid.Column="3" VerticalAlignment="Center" Tag="8" Visibility="Hidden" ToolTip="체크하면 저항을 종류와 관계없이 합산해서 찾습니다"/>
+                            <CheckBox Name="tbOpt8_3" Grid.Column="3" VerticalAlignment="Center" Tag="8" Visibility="Hidden" ToolTip="체크하면 원소 저항과 카오스 저항을 각각 합산해서 찾습니다"/>
                             <TextBlock Name="tbOpt8_T" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccent}"/>
                             <TextBox Name="tbOpt8_0" Grid.Column="5" Width="48" Height="23" HorizontalAlignment="Left" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                             <TextBox Name="tbOpt8_1" Grid.Column="6" Height="23" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
@@ -233,7 +233,7 @@
                             <CheckBox Name="tbOpt9_2" VerticalAlignment="Center" Checked="tkPrice_ReSet" Unchecked="tkPrice_ReSet"/>
                             <ComboBox Name="cbOpt9" Grid.Column="1" Tag="plain" Width="46" Height="22" HorizontalAlignment="Left" FontSize="11" Background="{DynamicResource AppButton}" BorderThickness="0" SelectedIndex="0" SelectionChanged="tkPrice_ReSet"/>
                             <TextBox Name="tbOpt9" Grid.Column="2" Margin="4,3,0,3" Style="{StaticResource OptionName}" Tag="{Binding IsChecked, ElementName=tbOpt9_2}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <CheckBox Name="tbOpt9_3" Grid.Column="3" VerticalAlignment="Center" Tag="9" Visibility="Hidden" ToolTip="체크하면 저항을 종류와 관계없이 합산해서 찾습니다"/>
+                            <CheckBox Name="tbOpt9_3" Grid.Column="3" VerticalAlignment="Center" Tag="9" Visibility="Hidden" ToolTip="체크하면 원소 저항과 카오스 저항을 각각 합산해서 찾습니다"/>
                             <TextBlock Name="tbOpt9_T" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccent}"/>
                             <TextBox Name="tbOpt9_0" Grid.Column="5" Width="48" Height="23" HorizontalAlignment="Left" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>
                             <TextBox Name="tbOpt9_1" Grid.Column="6" Height="23" TextAlignment="Center" PreviewMouseLeftButtonDown="TbOpt0_0_PreviewMouseLeftButtonDown"/>

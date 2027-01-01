@@ -17,7 +17,10 @@ namespace Poe2TradeSearch
     /// </summary>
     internal static class PseudoTotal
     {
-        internal const string Resistance = "pseudo_total_resistance";
+        // 원소 저항과 카오스 저항은 가치가 달라 따로 합산한다.
+        internal const string Elemental = "pseudo_total_elemental_resistance";
+        internal const string Chaotic = "pseudo_total_chaos_resistance";
+        internal static readonly string[] Resistances = { Elemental, Chaotic };
 
         private const string Fire = "stat_3372524247", Cold = "stat_4220027924", Lightning = "stat_1671376347", Chaos = "stat_2923486259",
             FireCold = "stat_2915988346", ColdLightning = "stat_4277795662", FireLightning = "stat_3441501978",
@@ -28,13 +31,13 @@ namespace Poe2TradeSearch
         // 총합 → (옵션, 배수)
         private static readonly Dictionary<string, Dictionary<string, int>> sWeights = new Dictionary<string, Dictionary<string, int>>()
         {
-            { Resistance, new Dictionary<string, int>() {
-                { Fire, 1 }, { Cold, 1 }, { Lightning, 1 }, { Chaos, 1 }, { AllElemental, 3 },
-                { FireCold, 2 }, { ColdLightning, 2 }, { FireLightning, 2 }, { FireChaos, 2 }, { ColdChaos, 2 }, { LightningChaos, 2 } } },
+            { Elemental, new Dictionary<string, int>() {
+                { Fire, 1 }, { Cold, 1 }, { Lightning, 1 }, { AllElemental, 3 },
+                { FireCold, 2 }, { ColdLightning, 2 }, { FireLightning, 2 }, { FireChaos, 1 }, { ColdChaos, 1 }, { LightningChaos, 1 } } },
             { "pseudo_total_fire_resistance", new Dictionary<string, int>() { { Fire, 1 }, { FireCold, 1 }, { FireLightning, 1 }, { FireChaos, 1 }, { AllElemental, 1 } } },
             { "pseudo_total_cold_resistance", new Dictionary<string, int>() { { Cold, 1 }, { FireCold, 1 }, { ColdLightning, 1 }, { ColdChaos, 1 }, { AllElemental, 1 } } },
             { "pseudo_total_lightning_resistance", new Dictionary<string, int>() { { Lightning, 1 }, { ColdLightning, 1 }, { FireLightning, 1 }, { LightningChaos, 1 }, { AllElemental, 1 } } },
-            { "pseudo_total_chaos_resistance", new Dictionary<string, int>() { { Chaos, 1 }, { FireChaos, 1 }, { ColdChaos, 1 }, { LightningChaos, 1 } } },
+            { Chaotic, new Dictionary<string, int>() { { Chaos, 1 }, { FireChaos, 1 }, { ColdChaos, 1 }, { LightningChaos, 1 } } },
             { "pseudo_total_life", new Dictionary<string, int>() { { "stat_3299347043", 1 }, { Strength, 2 }, { StrDex, 2 }, { StrInt, 2 }, { AllAttributes, 2 } } },
             { "pseudo_total_mana", new Dictionary<string, int>() { { "stat_1050105434", 1 }, { Intelligence, 2 }, { StrInt, 2 }, { DexInt, 2 }, { AllAttributes, 2 } } },
             { "pseudo_total_strength", new Dictionary<string, int>() { { Strength, 1 }, { StrDex, 1 }, { StrInt, 1 }, { AllAttributes, 1 } } },
@@ -66,7 +69,7 @@ namespace Poe2TradeSearch
         // 이 옵션 줄이 바로 그 총합으로 검색할 수 있는 줄인지
         private static bool IsOwn(string pseudo, string stat)
         {
-            if (pseudo == Resistance) return Weight(pseudo, stat) > 0;
+            if (pseudo == Elemental || pseudo == Chaotic) return Weight(pseudo, stat) > 0;
             return RS.lPseudo.TryGetValue(stat, out string own) && own == pseudo;
         }
     }

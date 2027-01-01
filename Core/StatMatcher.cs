@@ -16,8 +16,9 @@ namespace Poe2TradeSearch
         internal double Min = None;
         internal double Max = None;
         internal string StatId = "";                                        // "stat_123" (대표 stat)
-        internal int ResistanceCount;                                       // 총 저항에 몇 번 더해지는지. 저항이 아니면 0
-        internal bool IsResistance { get { return ResistanceCount > 0; } }
+        internal int ElementalCount;                                        // 원소 저항 총합에 몇 번 더해지는지 (모든 원소 저항은 3)
+        internal int ChaosCount;                                            // 카오스 저항 총합에 몇 번 더해지는지
+        internal bool IsResistance { get { return ElementalCount + ChaosCount > 0; } }
         internal bool HasLocal;                                             // 로컬(특정) stat이면 유사로 바꾸지 않는다
     }
 
@@ -151,7 +152,8 @@ namespace Poe2TradeSearch
                     {
                         match.Entry = entrie;
                         match.StatId = StatIdOf(entrie);
-                        match.ResistanceCount = PseudoTotal.Weight(PseudoTotal.Resistance, match.StatId);
+                        match.ElementalCount = PseudoTotal.Weight(PseudoTotal.Elemental, match.StatId);
+                        match.ChaosCount = PseudoTotal.Weight(PseudoTotal.Chaotic, match.StatId);
                         match.Min = ValueAt(numbers, idxMin, wasDecrease);
                         match.Max = ValueAt(numbers, idxMax, wasDecrease);
                     }
