@@ -495,7 +495,7 @@ namespace Poe2TradeSearch
             // MouseLeave 시 기본색 = 사용자 글자색(AppTextBoxText)
             tkPriceInfo.Foreground = tkPriceCount.Foreground =
                 e.RoutedEvent.Name == "MouseEnter" ? System.Windows.SystemColors.HighlightBrush
-                : (System.Windows.Media.Brush)System.Windows.Application.Current.Resources["AppTextBoxText"];
+                : GetPriceInfoBrush();
         }
 
         private void TkPrice_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -572,6 +572,7 @@ namespace Poe2TradeSearch
             if (bdExchange.Visibility == Visibility.Visible) return; // 화폐는 옵션 조건이 없다 → 떠 있는 시세를 유지
 
             // 이전 조건의 결과가 새 조건의 시세로 보이지 않게 지운다.
+            ShowTooManyConditions(false);
             mPriceCts?.Cancel();
             mLockUpdatePrice = false;
             mAutoSearchTimer.Stop();

@@ -1135,6 +1135,7 @@ namespace Poe2TradeSearch
                     {
                     if (isWinShow || this.Visibility == Visibility.Visible)
                     {
+                        ShowTooManyConditions(false);
                         // 시세 정보/건수 기본색 = 사용자 글자색(AppTextBoxText)
                         tkPriceInfo.Foreground = tkPriceCount.Foreground =
                             (System.Windows.Media.Brush)System.Windows.Application.Current.Resources["AppTextBoxText"];
@@ -1549,6 +1550,11 @@ namespace Poe2TradeSearch
                         else
                         {
                             msg = error;
+                            if (error == TradeError.TooManyConditions)
+                            {
+                                msg = "조건이 너무 많습니다. 옵션을 줄이고 여기를 클릭하세요";
+                                UpdatePriceUi(ct, () => ShowTooManyConditions(true));
+                            }
                         }
                     }
                     else if (request_result != null)
@@ -1729,11 +1735,28 @@ namespace Poe2TradeSearch
 
         private Thread priceThread = null;
         private System.Threading.CancellationTokenSource mPriceCts = null;
+        private bool mTooManyConditions = false; // 조건이 많아 거래소가 거절한 상태. UI 스레드에서만 쓴다.
+
+        private void ShowTooManyConditions(bool on)
+        {
+            if (mTooManyConditions == on) return;
+            mTooManyConditions = on;
+            tkPriceInfo.FontWeight = on ? FontWeights.Bold : FontWeights.Normal;
+            tkPriceInfo.Foreground = GetPriceInfoBrush();
+        }
+
+        private System.Windows.Media.Brush GetPriceInfoBrush()
+        {
+            return mTooManyConditions ? System.Windows.Media.Brushes.Red
+                : (System.Windows.Media.Brush)System.Windows.Application.Current.Resources["AppTextBoxText"];
+        }
+
         private void UpdatePriceThreadWorker(ItemOption itemOptions, string[] exchange)
         {
             if (!mLockUpdatePrice)
             {
                 mLockUpdatePrice = true;
+                ShowTooManyConditions(false);
 
                 int listCount = (cbPriceListCount.SelectedIndex + 1) * 2;
 
@@ -2000,6 +2023,7 @@ private ParserDictionary GetExchangeItem(string id)
         {
             if (mHideTimer == null) return;
             mHideTimer.Stop();
+            if (mTooManyConditions) return; // 옵션을 고칠 시간을 준다
             // HideDelay <= 0 이면 자동 숨김 비활성
             if (mConfigData.Options.HideDelay <= 0) return;
             // 시세 창이 떠 있고, 마우스가 창 위에 없고, 키보드 입력 중(입력 필드 편집)이 아닐 때만 카운트 시작.

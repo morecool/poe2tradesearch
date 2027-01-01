@@ -6,6 +6,8 @@ namespace Poe2TradeSearch
     /// <summary>거래소 요청이 실패한 이유를 사용자에게 보여 줄 문구로 바꾼다.</summary>
     internal static class TradeError
     {
+        internal const string TooManyConditions = "검색 조건이 너무 많습니다. 체크한 옵션을 줄여주세요";
+
         /// <param name="status">HTTP 상태 코드. 응답을 받지 못했으면 0</param>
         /// <param name="body">응답 본문. 없으면 null</param>
         internal static string Describe(int status, string body, bool isTimeout)
@@ -16,7 +18,7 @@ namespace Poe2TradeSearch
             if (status == 401 || status == 403) return "거래소가 접속을 차단했습니다 (" + status + ")";
 
             string message = GetMessage(body);
-            if (Has(message, "too complex") || Has(message, "너무 복잡")) return "검색 조건이 너무 많습니다. 체크한 옵션을 줄여주세요";
+            if (Has(message, "too complex") || Has(message, "너무 복잡")) return TooManyConditions;
             if (Has(message, "Unknown item")) return "거래소가 아이템 이름을 인식하지 못했습니다";
             if (Has(message, "Unknown stat")) return "거래소가 인식하지 못하는 옵션이 있습니다";
             // 종료된 리그로 검색해도 이 답이 온다.
