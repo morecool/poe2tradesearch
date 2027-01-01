@@ -741,18 +741,6 @@ namespace Poe2TradeSearch
                 System.Windows.Application.Current.Resources[color.Key] = ToBrush(color.Value);
         }
 
-        private static System.Collections.Generic.IEnumerable<T> FindVisualChildren<T>(System.Windows.DependencyObject parent) where T : System.Windows.DependencyObject
-        {
-            if (parent == null) yield break;
-            int count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent);
-            for (int i = 0; i < count; i++)
-            {
-                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
-                if (child is T t) yield return t;
-                foreach (var desc in FindVisualChildren<T>(child)) yield return desc;
-            }
-        }
-
         private void ApplyShortcutSetting(bool useAutoClip, int keycode, bool useCtrl)
         {
             // 핫키 해제 (재등록을 위해 강제 해제)

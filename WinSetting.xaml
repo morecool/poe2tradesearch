@@ -55,7 +55,7 @@
         </StackPanel>
 
         <!-- 구분선 -->
-        <Separator Grid.Row="4" Margin="0,8,0,0"/>
+        <Separator Grid.Row="4" Margin="0,8,0,8"/>
 
         <!-- 자동 숨김 섹션 -->
         <TextBlock Grid.Row="5" Text="시세 창 자동 숨김" FontWeight="Bold" Margin="0,0,0,10"/>
@@ -67,7 +67,7 @@
         </StackPanel>
 
         <!-- 구분선 -->
-        <Separator Grid.Row="7" Margin="0,8,0,0"/>
+        <Separator Grid.Row="7" Margin="0,8,0,8"/>
 
         <!-- Ctrl+휠 탭 이동 -->
         <CheckBox Grid.Row="8" Name="ckUseCtrlWheel" Content="Ctrl+휠로 창고 탭 이동 (관리자 권한 필요)" Margin="0,0,0,10"/>
