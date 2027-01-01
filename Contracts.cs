@@ -37,6 +37,7 @@ namespace Poe2TradeSearch
             public double min;
             public bool disabled;
             public bool isNull = false;
+            public bool isMerged = false; // 같은 조건의 다른 줄에 합쳐져 거래소로 보내지 않는다
         }
 
         [DataContract]
@@ -140,7 +141,7 @@ namespace Poe2TradeSearch
                         new ConfigShortcut { Keycode = 113, Ctrl = false, Value = "{ENTER}/hideout{ENTER}" },
                         new ConfigShortcut { Keycode = 116, Ctrl = false, Value = "{ENTER}/remaining{ENTER}" }
                     },
-                    Version = new string[] { "0.5.23.8", "0.5.23.8" }
+                    Version = new string[] { "0.5.23.9", "0.5.23.9" }
                 };
             }
         }

@@ -50,7 +50,7 @@ using System.Windows;
 // 모든 값을 지정하거나 아래와 같이 '*'를 사용하여 빌드 번호 및 수정 번호를
 // 기본값으로 할 수 있습니다.
 // [assembly: AssemblyVersion("1.0.*")]
-[assembly: AssemblyVersion("0.5.23.8")]
-[assembly: AssemblyFileVersion("0.5.23.8")]
+[assembly: AssemblyVersion("0.5.23.9")]
+[assembly: AssemblyFileVersion("0.5.23.9")]
 // 표시/관리용 버전. 네 번째 자리는 포크의 수정 번호 (원본 0.5.23 → 0.5.23.1).
-[assembly: AssemblyInformationalVersion("0.5.23.8")]
+[assembly: AssemblyInformationalVersion("0.5.23.9")]

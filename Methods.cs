@@ -549,7 +549,7 @@ namespace Poe2TradeSearch
                     if (i == j || other.id != target.id || other.min == 99999 || (other.disabled && !includeUnchecked)) continue;
                     target.min += other.min;
                     if (target.max != 99999) target.max = other.max == 99999 ? 99999 : target.max + other.max;
-                    other.disabled = true;
+                    other.disabled = other.isMerged = true;
                     other.min = other.max = 99999; // 다시 더해지지 않게
                 }
             }
@@ -1660,7 +1660,7 @@ namespace Poe2TradeSearch
             }
 
             // map.* / equip.* 행은 위 map_filters / equipment_filters로 갔으므로 stats에서는 제외
-            int statCount = itemOptions.itemfilters.FindAll(f => !f.id.StartsWith("map.") && !f.id.StartsWith("equip.")).Count;
+            int statCount = itemOptions.itemfilters.FindAll(f => !f.isMerged && !f.id.StartsWith("map.") && !f.id.StartsWith("equip.")).Count;
 
                         if (statCount > 0)
             {
@@ -1672,7 +1672,7 @@ namespace Poe2TradeSearch
                     string input = itemOptions.itemfilters[i].text;
                     string id = itemOptions.itemfilters[i].id;
                     string type = itemOptions.itemfilters[i].id.Split('.')[0];
-                    if (type == "map" || type == "equip") continue;
+                    if (type == "map" || type == "equip" || itemOptions.itemfilters[i].isMerged) continue;
 
                     if (input.Trim() != "")
                     {
