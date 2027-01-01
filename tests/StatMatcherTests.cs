@@ -73,6 +73,41 @@ namespace Poe2TradeSearch.Tests
             Assert.EndsWith(statId, sKorean.Find("공격 속도 10% 증가", category, false).Entry.Id);
         }
 
+        // 묶음 검색은 점수가 비싸다. 그 종류의 아이템에 매물이 없는 ID는 빼고 보낸다 (2027-01-01 전수 조회).
+        [Theory]
+        [InlineData("치명타 확률 #% 증가", "weapon.twosword", "stat_2375316951")]
+        [InlineData("치명타 확률 #% 증가", "accessory.ring", "stat_587431675")]
+        [InlineData("치명타 확률 #% 증가", "jewel", "stat_2375316951 stat_587431675")]
+        [InlineData("물리 공격 피해의 #%를 마나로 흡수", "weapon.twosword", "stat_669069897")]
+        [InlineData("물리 공격 피해의 #%를 마나로 흡수", "armour.gloves", "stat_707457662")]
+        [InlineData("물리 공격 피해의 #%를 마나로 흡수", "armour.quiver", "stat_669069897")]
+        [InlineData("물리 공격 피해의 #%를 생명력으로 흡수", "weapon.bow", "stat_55876295")]
+        [InlineData("물리 공격 피해의 #%를 생명력으로 흡수", "armour.gloves", "stat_2557965901")]
+        [InlineData("정신력 #", "accessory.amulet", "stat_3981240776")]
+        [InlineData("정신력 #% 증가", "weapon.sceptre", "stat_3984865854")]
+        [InlineData("정신력 #% 증가", "accessory.amulet", "stat_1416406066")]
+        [InlineData("모든 능력치 #", "accessory.amulet", "stat_1379411836")]
+        [InlineData("모든 능력치 #", "weapon.twosword", "stat_1379411836 stat_2897413282")]
+        [InlineData("주문 피해 #% 증폭", "weapon.wand", "stat_586295982")]
+        [InlineData("주문 피해 #% 증폭", "weapon.staff", "stat_2886964002 stat_586295982")]
+        [InlineData("주문 피해 #% 증폭", "armour.helmet", "stat_3217704906")]
+        public void 종류에_없는_ID는_묶음에서_뺀다(string text, string category, string expected)
+        {
+            DataEntrie[] entries = sFilters.Result.First(r => r.Entries.Any(e => e.Type == "explicit")).Entries;
+            DataEntrie[] twins = entries.Where(e => e.Text == text).GroupBy(e => e.Id).Select(g => g.First()).ToArray();
+            Assert.True(twins.Length > 1);
+            string[] sent = StatMatcher.RemoveAbsentStats(twins, category).Select(e => e.Id.Split('.').Last()).OrderBy(x => x, System.StringComparer.Ordinal).ToArray();
+            Assert.Equal(expected, string.Join(" ", sent));
+        }
+
+        // 표가 낡아 모두 빠지게 되면 원래 묶음을 그대로 쓴다.
+        [Fact]
+        public void 모두_빠지면_묶음을_그대로_쓴다()
+        {
+            DataEntrie[] only = { new DataEntrie { Id = "explicit.stat_2704225257", Text = "정신력 #", Type = "explicit" } };
+            Assert.Same(only, StatMatcher.RemoveAbsentStats(only, "armour.chest"));
+        }
+
         // 앱은 문구가 같은 stat을 묶어서 "하나 이상 일치"로 검색한다(CreateJson). 묶인 ID까지 모두 돌려준다.
         private static string[] SearchedIds(StatMatch match)
         {

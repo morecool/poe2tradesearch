@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Poe2TradeSearch
 {
@@ -23,6 +24,34 @@ namespace Poe2TradeSearch
             { "stat_3490187949", "stat_1070816711" }, { "stat_1070816711", "stat_3490187949" }, // 지도에 심연 #개 / 1개 추가 등장
             { "stat_3240183538", "stat_3040603554" }, { "stat_3040603554", "stat_3240183538" }, // 지도에 금고 #개 / 1개 추가 등장
             { "stat_358129101", "stat_775597083" }, { "stat_775597083", "stat_358129101" }      // 지도에 아즈메리 혼백 #개 / 1개 추가 등장
+        };
+
+        private static readonly string[] sArmourExceptQuiver = { "armour.helmet", "armour.chest", "armour.gloves", "armour.boots",
+            "armour.shield", "armour.towershield", "armour.targe", "armour.crestshield", "armour.focus", "armour.buckler" };
+
+        /// <summary>
+        /// 문구가 같은 옵션 중, 해당 종류의 아이템에는 매물이 하나도 없는 ID (옵션 ID → 아이템 종류, ""은 모든 종류).
+        /// 묶음 검색은 점수가 비싸서(20~25점, 하나만 보내면 5점) 이 ID를 빼고 보낸다.
+        /// 2027-01-01 한국 거래소 전수 조회. 패치로 옵션이 바뀌면 tools/scan-same-text.py로 다시 확인한다.
+        /// </summary>
+        internal static readonly Dictionary<string, string[]> lAbsentStat = new Dictionary<string, string[]>()
+        {
+            { "stat_587431675",  new[] { "weapon" } },                            // 치명타 확률 #% 증가 (전체)
+            { "stat_2375316951", new[] { "armour", "accessory" } },               // 치명타 확률 #% 증가 (무기)
+            { "stat_2557965901", new[] { "weapon" } },                            // 생명력으로 흡수 (전체)
+            { "stat_55876295",   new[] { "armour", "accessory" } },               // 생명력으로 흡수 (무기)
+            { "stat_707457662",  new[] { "weapon", "armour.quiver" } },           // 마나로 흡수 (전체)
+            { "stat_669069897",  sArmourExceptQuiver.Concat(new[] { "accessory" }).ToArray() }, // 마나로 흡수 (무기, 화살통)
+            { "stat_2897413282", new[] { "armour", "accessory" } },               // 모든 능력치 #
+            { "stat_2704225257", new[] { "" } },                                  // 정신력 #
+            { "stat_3984865854", new[] { "armour", "accessory" } },               // 정신력 #% 증가 (셉터)
+            { "stat_1416406066", new[] { "weapon" } },                            // 정신력 #% 증가 (전체)
+            { "stat_2886964002", new[] { "armour", "weapon.wand" } },             // 주문 피해 #% 증폭
+            { "stat_586295982",  new[] { "armour" } },                            // 주문 피해 #% 증폭
+            { "stat_3217704906", new[] { "weapon" } },                            // 주문 피해 #% 증폭 (방어구)
+            { "stat_326965591",  new[] { "" } },                                  // 철의 반사신경
+            { "stat_1174954559", new[] { "" } },                                  // 환영 안개가 #초 추가로 지속
+            { "stat_2625554454", new[] { "" } }                                   // 무작위 비-피해 성소 버프
         };
 
         internal static Dictionary<string, bool> lDisable = new Dictionary<string, bool>()

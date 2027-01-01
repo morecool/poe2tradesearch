@@ -38,6 +38,20 @@ namespace Poe2TradeSearch
         };
         // 클립보드 "아이템 종류"(공백 제거) → 거래소 category. "아이템 유형으로 검색"에서 사용.
         // 게임은 "양손 검", 거래소 필터는 "양손검"처럼 띄어쓰기가 달라 공백을 빼고 비교한다.
+        /// <summary>
+        /// 한국·글로벌 아이템 목록의 순서만으로는 짝을 정할 수 없는 베이스 (한글 이름 → 영문 이름).
+        /// 젬 "고정"은 Pin과 Pinned의 번역이 같아 구분할 수 없으므로 넣지 않는다.
+        /// </summary>
+        internal static readonly Dictionary<string, string> lBaseNameEN = new Dictionary<string, string>()
+        {
+            { "요새 거대 방패", "Fortress Tower Shield" },
+            { "룬벼림 요새 거대 방패", "Runeforged Fortress Tower Shield" },
+            { "룬벼림 성벽 거대 방패", "Runeforged Rampart Tower Shield" },
+            { "몸 풀린 석궁", "Flexed Crossbow" },
+            { "가시투성이 부적", "Spiny Talisman" },
+            { "핵심 조준 치명타", "Pinpoint Critical" }
+        };
+
         internal static Dictionary<string, string> lItemClass = new Dictionary<string, string>()
         {
             { "클로", "weapon.claw" }, { "Claws", "weapon.claw" },

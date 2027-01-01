@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Poe2TradeSearch
@@ -278,6 +279,25 @@ namespace Poe2TradeSearch
             return Array.FindAll(groupEntries, e =>
                 (e.Text == entry.Text || (linked != null && e.Id == linked))
                 && e.Type == entry.Type && IsLocalStatEntry(e) == isLocal && seen.Add(e.Id ?? ""));
+        }
+
+        private static readonly string[] sAbsentStatTypes = { "explicit", "fractured", "desecrated", "crafted" };
+
+        /// <summary>
+        /// 문구가 같은 stat 중 이 종류의 아이템에 실제로 붙는 것만 남긴다. 모두 빠지면 판단할 수 없으므로 그대로 돌려준다.
+        /// category = 거래소의 아이템 종류 (예: "weapon.twosword")
+        /// </summary>
+        internal static DataEntrie[] RemoveAbsentStats(DataEntrie[] twins, string category)
+        {
+            string item = (category ?? "") + ".";
+            DataEntrie[] present = Array.FindAll(twins, e =>
+            {
+                string[] id = (e.Id ?? "").Split('.');
+                // 증강물 등 다른 종류의 옵션은 조회하지 않았으므로 건드리지 않는다.
+                if (id.Length != 2 || Array.IndexOf(sAbsentStatTypes, id[0]) < 0) return true;
+                return !RS.lAbsentStat.TryGetValue(id[1], out string[] absent) || !absent.Any(c => c == "" || item.StartsWith(c + "."));
+            });
+            return present.Length == 0 ? twins : present;
         }
 
         /// <summary>

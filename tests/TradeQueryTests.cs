@@ -30,6 +30,33 @@ namespace Poe2TradeSearch.Tests
             Assert.Equal(expectedCategory, query.Filters.Type.Filters.Category?.Option);
         }
 
+        // 이름으로 찾는 고유 아이템은 희귀도를 보내지 않는다. 이름을 모르는 미확인 고유는 보낸다.
+        [Theory]
+        [InlineData("천둥주먹", "장갑", "unique", null)]
+        [InlineData("", "장갑", "unique", "unique")]
+        [InlineData("", "장갑", "magic", "magic")]
+        [InlineData("", "장갑", "rare", "rare")] // 사용자가 직접 고른 경우
+        [InlineData("", "장갑", null, null)]
+        public void 희귀도는_필요할_때만_보낸다(string name, string type, string rarity, string expected)
+        {
+            q_Query query = Item(name, type, "armour.gloves", rarity == "unique", false);
+            TradeQuery.SetRarity(query, rarity);
+            Assert.Equal(expected, query.Filters.Type.Filters.Rarity?.Option);
+        }
+
+        [Theory]
+        [InlineData("rare", "weapon", false, true)]
+        [InlineData("rare", "jewel", false, true)]
+        [InlineData("rare", "weapon", true, false)]
+        [InlineData("rare", "map", false, false)]
+        [InlineData("magic", "weapon", false, false)]
+        [InlineData("normal", "armour", false, false)]
+        [InlineData("unique", "armour", false, false)]
+        public void 희귀_장비만_희귀도를_모두로_둔다(string rarity, string root, bool isUnidentified, bool expected)
+        {
+            Assert.Equal(expected, TradeQuery.IsAnyRarityByDefault(rarity, root, isUnidentified));
+        }
+
         // 값이 없는 조건도 거래소 한도(100점)에 들어가므로 보내면 안 된다.
         [Fact]
         public void 쓰지_않는_조건은_보내지_않는다()

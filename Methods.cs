@@ -243,6 +243,15 @@ namespace Poe2TradeSearch
                 prevOffset = offset;
             }
 
+            // 위 방법으로 갈리지 않는 이름은 확인된 영문명으로 잇는다.
+            foreach (int i in koBase)
+            {
+                string enType;
+                int pos;
+                if (map[i] == -1 && RS.lBaseNameEN.TryGetValue(ko[i].Type ?? "", out enType) && enPos.TryGetValue(enType, out pos))
+                    map[i] = enBase[pos];
+            }
+
             return map;
         }
 
@@ -1047,7 +1056,7 @@ namespace Poe2TradeSearch
                         cbRarity.Items.Add(item_rarity);
                         cbRarity.SelectedIndex = 0;
                     }
-                    else if ((string)cbRarity.SelectedValue == "normal")
+                    else if (TradeQuery.IsAnyRarityByDefault(rarity_id, cate_ids[0], is_unIdentify))
                     {
                         cbRarity.SelectedIndex = 0;
                     }
@@ -1294,14 +1303,13 @@ namespace Poe2TradeSearch
                 JQ.Status.Option = "securable";
 
                 string rarityId = itemOptions.RarityAt > 0 ? mParserData.Rarity.Entries[itemOptions.RarityAt - 1].Id : null;
-                JQ.Filters.Type.Filters.Rarity = rarityId == null ? null : new q_Option { Option = rarityId };
-
                 string categoryOption = Inherit == "jewel" ? Inherit : string.Join(".", mItemBaseName.Ids);
                 if (itemOptions.ByType) categoryOption = mItemTypeOption;
                 // 글로벌 서버는 영문 이름/타입으로 검색해야 함
                 bool isGlobal = RS.ServerLang == 1;
                 TradeQuery.SetItem(JQ, isGlobal ? mItemBaseName.NameEN : mItemBaseName.NameKR, isGlobal ? mItemBaseName.TypeEN : mItemBaseName.TypeKR,
                     categoryOption, rarityId == "unique", itemOptions.ByType);
+                TradeQuery.SetRarity(JQ, rarityId);
 
                 JQ.Filters.Trade.Disabled = mConfigData.Options.SearchBeforeDay == 0;
                 JQ.Filters.Trade.Filters.Indexed.Option = BeforeDayToString(mConfigData.Options.SearchBeforeDay);
@@ -1395,7 +1403,9 @@ namespace Poe2TradeSearch
 
                                 // 문구가 완전히 같은 stat이 여럿이면(예: "주문 피해 #% 증폭" 3개) 텍스트만으로는
                                 // 아이템의 실제 ID를 알 수 없다 → "그중 1개 이상 일치"(count) 그룹으로 검색.
-                                DataEntrie[] twins = row.disabled ? new DataEntrie[0] : StatMatcher.FindSameTextStats(filter, filterResult.Entries);
+                                // 묶음은 점수가 비싸므로, 이 종류의 아이템에 없는 ID는 미리 뺀다.
+                                DataEntrie[] twins = row.disabled ? new DataEntrie[] { filter }
+                                    : StatMatcher.RemoveAbsentStats(StatMatcher.FindSameTextStats(filter, filterResult.Entries), categoryOption);
                                 if (twins.Length > 1)
                                 {
                                     countGroups.Add(new q_Stats
@@ -1407,7 +1417,7 @@ namespace Poe2TradeSearch
                                 }
                                 else
                                 {
-                                    andFilters.Add(ToStatFilter(filter.Id));
+                                    andFilters.Add(ToStatFilter(twins[0].Id));
                                 }
                             }
                             else

@@ -47,6 +47,25 @@ namespace Poe2TradeSearch
             query.Filters.Type.Filters.Category = keepCategory && hasCategory ? new q_Option { Option = category } : null;
         }
 
+        /// <summary>
+        /// 희귀도 조건. 이름으로 찾는 고유 아이템은 이름만으로 정해지므로 보내지 않는다(5점 절약). SetItem 다음에 부른다.
+        /// </summary>
+        internal static void SetRarity(q_Query query, string rarityId)
+        {
+            bool needless = string.IsNullOrEmpty(rarityId) || (rarityId == "unique" && query.Name != null);
+            query.Filters.Type.Filters.Rarity = needless ? null : new q_Option { Option = rarityId };
+        }
+
+        /// <summary>
+        /// 아이템을 복사했을 때 희귀도를 "모두"로 둘지. 희귀 장비와 주얼은 옵션으로 찾으므로 희귀도를 빼도 결과가 같다.
+        /// 미확인 아이템과 경로석 등은 옵션 없이 찾을 수 있어 희귀도가 필요하다.
+        /// </summary>
+        internal static bool IsAnyRarityByDefault(string rarityId, string rootCategory, bool isUnidentified)
+        {
+            return rarityId == "rare" && !isUnidentified
+                && (rootCategory == "weapon" || rootCategory == "armour" || rootCategory == "accessory" || rootCategory == "jewel");
+        }
+
         internal static string ToJson(JsonData data)
         {
             return Json.Serialize<JsonData>(data)
