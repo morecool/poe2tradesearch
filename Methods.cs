@@ -1688,7 +1688,7 @@ namespace Poe2TradeSearch
                             msg = error;
                             if (error == TradeError.TooManyConditions)
                             {
-                                msg = "조건이 너무 많습니다. 옵션을 줄이고 다시 검색하세요";
+                                msg = "조건이 너무 많습니다.\n옵션을 줄이고 다시 검색하세요";
                                 UpdatePriceUi(ct, () => ShowTooManyConditions(true));
                             }
                         }

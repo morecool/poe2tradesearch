@@ -51,6 +51,7 @@ function Price([object[]]$rows, $total, $summary) {
         $list.Add($item)
     }
     Call "ShowPrice" @($list, $total, $summary) | Out-Null
+    Call "SetPriceStale" @($false) | Out-Null
 }
 
 if (-not (Call "Setting")) { throw "설정을 읽지 못했습니다" }
@@ -96,7 +97,7 @@ Call "SetSearchButtonText" @($true) | Out-Null
 Price $prices 55 "최저가 2 엑잘 ~ 5 카오스`n많은 가격 5 엑잘(3개)"
 Save "1-rare"
 
-Call "SetPriceStatus" @("조건이 너무 많습니다. 옵션을 줄이고 다시 검색하세요") | Out-Null
+Call "SetPriceStatus" @("조건이 너무 많습니다.`n옵션을 줄이고 다시 검색하세요") | Out-Null
 $win.FindName("tkPriceCount").Text = ""
 Call "ShowTooManyConditions" @($true) | Out-Null
 Save "2-too-many"
@@ -112,6 +113,7 @@ Call "ToggleDetail" | Out-Null
 Call "ItemTextParser" @("아이템 종류: 중첩 가능 화폐`n아이템 희귀도: 화폐`n신성한 오브`n--------`n중첩 개수: 3/10`n--------`n아이템에 있는 속성 부여의 수치를 무작위로 재부여합니다.", $false) | Out-Null
 $win.FindName("tkPriceCount").Text = ""
 Call "SetPriceStatus" @("1 신성 ≈ 210.5 엑잘 = 1 신성") | Out-Null
+Call "SetPriceStale" @($false) | Out-Null
 Save "4-currency"
 
 $config = $type.GetField("mConfigData", $flags).GetValue($win)
@@ -127,5 +129,13 @@ Call "ApplyTheme" | Out-Null
 $settings = $assembly.GetType("Poe2TradeSearch.WinSetting")
 $constructor = $settings.GetConstructors($flags)[0]
 $values = foreach ($p in $constructor.GetParameters()) { if ($p.ParameterType.IsValueType) { , [Activator]::CreateInstance($p.ParameterType) } else { , $null } }
-Save "6-settings" $constructor.Invoke([object[]]$values) 420
+$settingWin = $constructor.Invoke([object[]]$values)
+$settings.GetMethod("Window_Loaded", $flags).Invoke($settingWin, @($null, $null)) | Out-Null
+$content = $settingWin.Content
+$settingWin.Content = $null
+$frame = New-Object Windows.Controls.Border
+$frame.Background = $settingWin.Background
+$frame.Child = $content
+$settingWin.Content = $frame
+Save "6-settings" $settingWin 420
 Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue

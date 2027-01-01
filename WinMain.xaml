@@ -62,7 +62,8 @@
                         <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
                     </ControlTemplate>
                 </TabControl.Template>
-                <TabItem Header="간략히">
+                <!-- TabItem은 윈도우 기본 글자색(검정)을 안쪽에 물려주므로 직접 정한다 -->
+                <TabItem Header="간략히" Foreground="{DynamicResource AppText}">
                     <StackPanel Name="gdTabItem1" Margin="18,0">
                         <Grid Margin="0,9,0,7">
                             <Label Name="lbDPS" VerticalAlignment="Center" Foreground="{DynamicResource AppSubText}"/>
@@ -302,7 +303,7 @@
                         </Grid>
                     </StackPanel>
                 </TabItem>
-                <TabItem Header="자세히">
+                <TabItem Header="자세히" Foreground="{DynamicResource AppText}">
                     <StackPanel Name="gdTabItem2" Margin="18,10,18,0">
                         <TextBlock Name="tkPriceSummary" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,8"/>
                         <ListBox Name="liPrice" Height="290" Background="Transparent" Foreground="{DynamicResource AppTextBoxText}" BorderBrush="{DynamicResource AppLine}" BorderThickness="0,1,0,0" Padding="0"/>

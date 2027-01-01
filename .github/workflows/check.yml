@@ -9,8 +9,9 @@ on:
 permissions:
   contents: read
 
+# 서로 기다릴 필요가 없어 동시에 돌린다.
 jobs:
-  check:
+  test:
     runs-on: windows-latest
     steps:
     - uses: actions/checkout@v4
@@ -21,6 +22,11 @@ jobs:
 
     - name: Test
       run: dotnet test tests/Tests.csproj
+
+  build:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v4
 
     - uses: microsoft/setup-msbuild@v2
 
