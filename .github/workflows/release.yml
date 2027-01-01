@@ -53,10 +53,13 @@ jobs:
       run: |
         # 표시 버전/파일 버전을 릴리스 버전과 일치시킴.
         $ver = '${{ steps.version.outputs.version }}'
+        # 원본 버전 뒤에 포크의 수정 번호를 붙인 네 자리(0.5.23.1)도 받는다.
+        $full = if ($ver.Split('.').Count -ge 4) { $ver } else { "$ver.0" }
         $path = 'Properties/AssemblyInfo.cs'
         $content = Get-Content $path -Raw
-        $content = $content -replace 'AssemblyVersion\("[^"]*"\)', "AssemblyVersion(`"$ver.0`")"
-        $content = $content -replace 'AssemblyFileVersion\("[^"]*"\)', "AssemblyFileVersion(`"$ver.0`")"
+        $content = $content -replace 'AssemblyVersion\("[^"]*"\)', "AssemblyVersion(`"$full`")"
+        $content = $content -replace 'AssemblyFileVersion\("[^"]*"\)', "AssemblyFileVersion(`"$full`")"
+        $content = $content -replace 'AssemblyInformationalVersion\("[^"]*"\)', "AssemblyInformationalVersion(`"$ver`")"
         Set-Content -Path $path -Value $content -NoNewline
 
     - name: Setup MSBuild
@@ -111,6 +114,7 @@ jobs:
         tag_name: v${{ steps.version.outputs.version }}
         name: Release v${{ steps.version.outputs.version }}
         files: Poe2TradeSearch.zip
-        generate_release_notes: true
+        body_path: RELEASE_NOTES.md
+        fail_on_unmatched_files: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -232,7 +232,8 @@ namespace Poe2TradeSearch
 
         // 시작 시 GitHub 최신 릴리스와 현재 버전을 비교해 새 버전이 있으면 알림.
         // 네트워크 오류 등은 조용히 무시 (업데이트 확인 실패가 앱 사용을 막지 않도록).
-        private const string ReleaseLatestApi = "https://api.github.com/repos/cheonmux/poe2tradesearch/releases/latest";
+        // 이 포크의 릴리스를 본다. 원본의 릴리스를 받으면 포크의 수정이 사라진다.
+        private const string ReleaseLatestApi = "https://api.github.com/repos/morecool/poe2tradesearch/releases/latest";
         private string mLatestUpdateUrl = null;
 
         private void CheckUpdate(bool manualClick = false)
@@ -278,8 +279,8 @@ namespace Poe2TradeSearch
                         return;
                     }
 
-                    if (!TryParseVersion(release.TagName, out Version latest)) return;
-                    if (!TryParseVersion(GetFileVersion(), out Version current)) return;
+                    if (!AppVersion.TryParse(release.TagName, out Version latest)) return;
+                    if (!AppVersion.TryParse(GetFileVersion(), out Version current)) return;
 
                     if (latest <= current)
                     {
@@ -299,24 +300,24 @@ namespace Poe2TradeSearch
                     }
 
                     string url = string.IsNullOrEmpty(release.HtmlUrl)
-                        ? "https://github.com/cheonmux/poe2tradesearch/releases/latest"
+                        ? "https://github.com/morecool/poe2tradesearch/releases/latest"
                         : release.HtmlUrl;
 
                     Dispatcher.BeginInvoke((Action)delegate ()
                     {
                         mLatestUpdateUrl = url;
                         // 구버전인 경우 눈에 확 띄는 문구와 굵은 글씨로 변경
-                        tbVersion.Text = "🔔 새 버전(v" + latest.ToString(3) + ") 업데이트 가능! [클릭하여 다운로드]";
+                        tbVersion.Text = "🔔 새 버전(v" + AppVersion.Display(latest) + ") 업데이트 가능! [클릭하여 다운로드]";
                         tbVersion.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AppDanger");
                         tbVersion.FontWeight = FontWeights.Bold;
-                        tbVersion.ToolTip = "클릭하면 최신 버전 다운로드 페이지가 열립니다.\n(현재: v" + current.ToString(3) + " → 최신: v" + latest.ToString(3) + ")";
+                        tbVersion.ToolTip = "클릭하면 최신 버전 다운로드 페이지가 열립니다.\n(현재: v" + AppVersion.Display(current) + " → 최신: v" + AppVersion.Display(latest) + ")";
 
                         // 수동 클릭 시 혹은 업데이트 팝업을 직접 요청했을 때만 MessageBox 노출
                         if (manualClick)
                         {
                             MessageBoxResult r = MessageBox.Show(
                                 Application.Current.MainWindow,
-                                "새 버전이 있습니다!\n\n현재: v" + current.ToString(3) + "\n최신: " + release.TagName + "\n\n최신 리그 호환성 및 버그 수정을 위해 업데이트를 권장합니다.\n다운로드 페이지를 여시겠습니까?",
+                                "새 버전이 있습니다!\n\n현재: v" + AppVersion.Display(current) + "\n최신: " + release.TagName + "\n\n최신 리그 호환성 및 버그 수정을 위해 업데이트를 권장합니다.\n다운로드 페이지를 여시겠습니까?",
                                 "업데이트 확인",
                                 MessageBoxButton.YesNo,
                                 MessageBoxImage.Information);
@@ -345,19 +346,6 @@ namespace Poe2TradeSearch
 
             thread.IsBackground = true;
             thread.Start();
-        }
-
-        // "v0.5.1", "0.5.1.0" 등에서 숫자 버전만 추출해 Version으로 파싱.
-        private bool TryParseVersion(string raw, out Version version)
-        {
-            version = null;
-            if (string.IsNullOrEmpty(raw)) return false;
-
-            string s = raw.Trim().TrimStart('v', 'V');
-            int cut = s.IndexOf('-'); // "0.5.1-beta" 같은 접미 제거
-            if (cut > 0) s = s.Substring(0, cut);
-
-            return Version.TryParse(s, out version);
         }
     }
 }

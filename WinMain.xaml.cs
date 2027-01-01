@@ -70,7 +70,7 @@ namespace Poe2TradeSearch
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            tbVersion.Text = "v" + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+            tbVersion.Text = "v" + AppVersion.Display(System.Reflection.Assembly.GetExecutingAssembly().GetName().Version);
 
             if (!Setting())
             {

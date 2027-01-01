@@ -1,5 +1,5 @@
-[![release](https://img.shields.io/badge/release-Download-brightgreen.svg)](https://github.com/cheonmux/poe2tradesearch/releases)
-[![License](https://img.shields.io/badge/license-GPL%203.0-blue.svg)](https://github.com/cheonmux/poe2tradesearch/blob/main/LICENSE)
+[![release](https://img.shields.io/badge/release-Download-brightgreen.svg)](https://github.com/morecool/poe2tradesearch/releases)
+[![License](https://img.shields.io/badge/license-GPL%203.0-blue.svg)](LICENSE)
 [![poe2tools](https://img.shields.io/badge/poe2tools.net-visit-orange.svg)](https://poe2tools.net/)
 
 # POE2 거래소 검색 (Poe2TradeSearch)
@@ -8,8 +8,23 @@
 
 게임 내 아이템 위에서 **Ctrl+C** 또는 **게임패드 단축키(L3/R3 등)** 한 번이면 거래소 시세가 즉시 팝업으로 뜹니다. 단독 실행형 WPF 앱으로 가볍고, 설치나 회원가입 없이 압축만 풀면 바로 동작하며, 백그라운드 리소스를 거의 점유하지 않습니다.
 
+> **이 저장소는 [cheonmux/poe2tradesearch](https://github.com/cheonmux/poe2tradesearch)를 개인이 고쳐 쓰는 포크입니다.** 원본 개발자가 배포하는 버전이 아니며, 바뀐 점은 [아래](#원본과-다른-점)에 있습니다.
+>
 > 원작: [phiDelPark/PoeTradeSearch](https://github.com/phiDelPark/PoeTradeSearch) (GPL 3.0)  
 > POE2 포팅 및 개선 운영: [POE2TOOLS](https://poe2tools.net/)
+
+---
+
+## 원본과 다른 점
+
+2027년 1월부터 수정했으며, 원본 v0.5.23의 변경을 포함합니다.
+
+- **검색 거절 감소**: 문구가 같은 옵션은 해당 아이템에 매물이 있는 것만 검색하고, 필요 없는 조건은 보내지 않습니다.
+- **기본은 아이템 종류로 검색**: 같은 베이스만 찾으려면 `동일베이스`를 체크합니다.
+- **착용 레벨 조건**: 요구 레벨을 최대값에 채워 둡니다. 체크해야 적용됩니다.
+- **게임 툴팁 모양의 화면**: 최저가를 크게 보여 주고, 거래소 한도까지 남은 여유를 막대로 표시합니다.
+- **실패 이유 안내**: 조건 초과, 이름 오류, 시간 초과 등을 구분해 알려 줍니다.
+- **업데이트 알림**: 이 포크의 릴리스를 확인합니다.
 
 ---
 
@@ -49,7 +64,7 @@
 
 ### 1. 설치 및 최초 실행
 
-1. [Releases](https://github.com/cheonmux/poe2tradesearch/releases)에서 최신 버전 다운로드
+1. [Releases](https://github.com/morecool/poe2tradesearch/releases)에서 최신 버전 다운로드
 2. 압축 해제 후 `Poe2TradeSearch.exe` 실행
 3. **Windows Defender SmartScreen** 경고가 뜨면:
    - **추가 정보** 클릭 → **실행** 버튼 클릭
@@ -78,7 +93,7 @@ Ctrl+C 대신 원하는 키(예: Ctrl+D 등)를 눌러 검색하고 싶을 때 �
 - 트레이 아이콘 우클릭 → **종료**
 - 또는 창 오른쪽 위 **X 버튼** 클릭 → 종료 확인 창에서 **예** 선택
 
-> 창 안의 **최소화** 버튼은 종료가 아니라 트레이로 숨기기입니다.
+> 창 오른쪽 위의 **최소화** 아이콘은 종료가 아니라 트레이로 숨기기입니다.
 
 ---
 
@@ -116,3 +131,4 @@ Ctrl+C 대신 원하는 키(예: Ctrl+D 등)를 눌러 검색하고 싶을 때 �
 
 [GPL 3.0](LICENSE) — 원작자 phiDelPark의 라이선스를 따릅니다.
 포팅 및 수정: © 2026 [POE2TOOLS](https://poe2tools.net/)
+이 포크의 수정분도 같은 GPL 3.0으로 배포합니다.
