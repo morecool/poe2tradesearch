@@ -23,6 +23,17 @@ namespace Poe2TradeSearch
             return true;
         }
 
+        internal const string ReleasePage = "https://github.com/morecool/poe2tradesearch/releases/latest";
+
+        /// <summary>응답에 담긴 릴리스 주소. 이 포크의 GitHub 주소가 아니면 최신 릴리스 주소를 쓴다.</summary>
+        internal static string ReleaseUrl(string htmlUrl)
+        {
+            Uri uri;
+            return Uri.TryCreate(htmlUrl, UriKind.Absolute, out uri)
+                && uri.AbsoluteUri.StartsWith("https://github.com/morecool/poe2tradesearch/", StringComparison.OrdinalIgnoreCase)
+                ? uri.AbsoluteUri : ReleasePage;
+        }
+
         /// <summary>네 번째 자리는 0이 아닐 때만 보여 준다.</summary>
         internal static string Display(Version version)
         {

@@ -299,9 +299,7 @@ namespace Poe2TradeSearch
                         return;
                     }
 
-                    string url = string.IsNullOrEmpty(release.HtmlUrl)
-                        ? "https://github.com/morecool/poe2tradesearch/releases/latest"
-                        : release.HtmlUrl;
+                    string url = AppVersion.ReleaseUrl(release.HtmlUrl);
 
                     Dispatcher.BeginInvoke((Action)delegate ()
                     {

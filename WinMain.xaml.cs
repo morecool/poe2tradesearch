@@ -77,6 +77,9 @@ namespace Poe2TradeSearch
                 return;
             }
 
+            Browser.SelectedId = mConfigData.Options.Browser ?? "";
+            ckMinTier.IsChecked = mConfigData.Options.SearchMinTier;
+
             // 저장된 창 위치 복원 (없으면 XAML 기본값 30,30 유지)
             RestoreWindowPosition();
 
@@ -166,7 +169,6 @@ namespace Poe2TradeSearch
 
                 // 마우스 훅 상시 등록: 게임 클릭 시 시세 창 자동 숨김 + (옵션) Ctrl+휠 탭 이동
                 MouseHook.CtrlWheelEnabled = mConfigData.Options.UseCtrlWheel;
-                ckMinTier.IsChecked = mConfigData.Options.SearchMinTier;
                 MouseHook.MouseAction += new EventHandler(MouseEvent);
                 MouseHook.GameClicked += new EventHandler(GameClickEvent);
                 mMouseHookCallbackTime = DateTime.Now;
@@ -702,7 +704,7 @@ namespace Poe2TradeSearch
                 remainingKeycode = remainingShortcut?.Keycode ?? 0;
             }
 
-            WinSetting dlg = new WinSetting(useAutoClip, currentKeycode, currentCtrl, currentHideDelay, mConfigData.Options.League, mConfigData.Options.TradeServer, mConfigData.Options.UseCtrlWheel, mConfigData.Options.UiScale, mConfigData.Options.GamePadEnabled, mConfigData.Options.GamePadButton, hideoutKeycode, remainingKeycode, mConfigData.Options.BackgroundColor, mConfigData.Options.TextColor, mConfigData.Options.CustomCommands);
+            WinSetting dlg = new WinSetting(useAutoClip, currentKeycode, currentCtrl, currentHideDelay, mConfigData.Options.League, mConfigData.Options.TradeServer, mConfigData.Options.UseCtrlWheel, mConfigData.Options.UiScale, mConfigData.Options.GamePadEnabled, mConfigData.Options.GamePadButton, hideoutKeycode, remainingKeycode, mConfigData.Options.BackgroundColor, mConfigData.Options.TextColor, mConfigData.Options.CustomCommands, mConfigData.Options.Browser);
             dlg.Owner = this;
 
             if (dlg.ShowDialog() == true)
@@ -732,6 +734,8 @@ namespace Poe2TradeSearch
                 // 훅 자체는 클릭 감지용으로 상시 유지 — 휠 처리만 플래그로 on/off
                 mConfigData.Options.UseCtrlWheel = dlg.UseCtrlWheel;
                 MouseHook.CtrlWheelEnabled = dlg.UseCtrlWheel;
+
+                mConfigData.Options.Browser = Browser.SelectedId = dlg.BrowserId;
 
                 mConfigData.Options.UiScale = dlg.UiScale;
                 ApplyUiScale();

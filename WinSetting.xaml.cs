@@ -22,6 +22,7 @@ namespace Poe2TradeSearch
         public string BackgroundColor { get; private set; }
         public string TextColor { get; private set; }
         internal WinMain.CustomCommand[] CustomCommands { get; private set; }
+        public string BrowserId { get; private set; }
 
         private int _pendingKeycode = 0;
         private bool _capturing = false;
@@ -35,7 +36,7 @@ namespace Poe2TradeSearch
             ("F9",  120), ("F10", 121), ("F11", 122), ("F12", 123),
         };
 
-        internal WinSetting(bool useAutoClip, int currentKeycode, bool currentCtrl, int hideDelay, string currentLeague, int tradeServer, bool useCtrlWheel, double uiScale, bool gamePadEnabled, string gamePadButton, int hideoutKeycode, int remainingKeycode, string backgroundColor, string textColor, WinMain.CustomCommand[] customCommands)
+        internal WinSetting(bool useAutoClip, int currentKeycode, bool currentCtrl, int hideDelay, string currentLeague, int tradeServer, bool useCtrlWheel, double uiScale, bool gamePadEnabled, string gamePadButton, int hideoutKeycode, int remainingKeycode, string backgroundColor, string textColor, WinMain.CustomCommand[] customCommands, string browserId)
         {
             InitializeComponent();
             UseAutoClip = useAutoClip;
@@ -53,6 +54,7 @@ namespace Poe2TradeSearch
             BackgroundColor = Theme.IsDefaultBackground(backgroundColor) ? "" : backgroundColor;
             TextColor = Theme.IsDefaultText(textColor) ? "" : textColor;
             CustomCommands = NormalizeCustomCommands(customCommands);
+            BrowserId = browserId ?? "";
         }
 
         private WinMain.CustomCommand[] NormalizeCustomCommands(WinMain.CustomCommand[] src)
@@ -101,6 +103,16 @@ namespace Poe2TradeSearch
                 }
             }
             if (cbUiScale.SelectedIndex < 0) cbUiScale.SelectedIndex = 0;
+
+            // 고른 브라우저가 삭제됐으면 기본값으로 보인다.
+            cbBrowser.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = "Windows 기본값", Tag = "" });
+            cbBrowser.SelectedIndex = 0;
+            foreach (Browser.Installed browser in Browser.FindInstalled())
+            {
+                var item = new System.Windows.Controls.ComboBoxItem { Content = browser.Name, Tag = browser.Id };
+                cbBrowser.Items.Add(item);
+                if (browser.Id == BrowserId) cbBrowser.SelectedItem = item;
+            }
 
             ckGamePadEnabled.IsChecked = GamePadEnabled;
             cbGamePadButton.IsEnabled = GamePadEnabled;
@@ -374,6 +386,8 @@ namespace Poe2TradeSearch
             {
                 UiScale = 1.0;
             }
+
+            BrowserId = (cbBrowser.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "";
 
             GamePadEnabled = ckGamePadEnabled.IsChecked == true;
             GamePadButton = (cbGamePadButton.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content.ToString() ?? "RT + A";

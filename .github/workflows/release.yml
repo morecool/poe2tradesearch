@@ -22,26 +22,29 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       with:
         fetch-depth: 0
 
     - name: Determine Version
       id: version
       shell: pwsh
+      env:
+        INPUT_VERSION: ${{ github.event.inputs.version }}
       run: |
         # 태그 push면 태그명(v0.5.3)에서 'v'를 떼고, 수동 실행이면 입력값 사용.
         if ($env:GITHUB_REF -like 'refs/tags/*') {
             $ver = $env:GITHUB_REF -replace '^refs/tags/v?', ''
         } else {
-            $ver = '${{ github.event.inputs.version }}'
+            $ver = $env:INPUT_VERSION
         }
+        if ($ver -notmatch '^\d+(\.\d+){2,3}$') { throw "버전 형식이 잘못되었습니다 (예: 0.5.23.2)" }
         Write-Host "Release version: $ver"
         "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
     # 테스트가 실패하면 여기서 멈추므로 배포되지 않는다.
     - name: Setup .NET (tests)
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
       with:
         dotnet-version: '10.0.x'
 
@@ -63,10 +66,10 @@ jobs:
         Set-Content -Path $path -Value $content -NoNewline
 
     - name: Setup MSBuild
-      uses: microsoft/setup-msbuild@v2
+      uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2.0.0
 
     - name: Setup NuGet
-      uses: NuGet/setup-nuget@v2
+      uses: NuGet/setup-nuget@d105a947828025cd7a980103c35ba2bfae586d0f # v2.0.2
 
     - name: Restore NuGet packages
       run: nuget restore Poe2TradeSearch.sln
@@ -109,7 +112,7 @@ jobs:
         Compress-Archive -Path release_dist/* -DestinationPath Poe2TradeSearch.zip
 
     - name: Create GitHub Release and Upload Asset
-      uses: softprops/action-gh-release@v2
+      uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
       with:
         tag_name: v${{ steps.version.outputs.version }}
         name: Release v${{ steps.version.outputs.version }}

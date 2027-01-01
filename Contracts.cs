@@ -234,6 +234,10 @@ namespace Poe2TradeSearch
 
             [DataMember(Name = "text_color")]
             internal string TextColor = "#000000";
+
+            // 웹 페이지를 열 브라우저 (Browser.Installed.Id). 비어 있으면 Windows 기본 브라우저.
+            [DataMember(Name = "browser")]
+            internal string Browser = "";
         }
 
         [DataContract(Name = "shortcuts")]

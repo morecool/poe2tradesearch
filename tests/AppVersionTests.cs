@@ -38,5 +38,18 @@ namespace Poe2TradeSearch.Tests
         {
             Assert.False(AppVersion.TryParse(text, out _));
         }
+
+        [Theory]
+        [InlineData("https://github.com/morecool/poe2tradesearch/releases/tag/v0.5.23.2", "https://github.com/morecool/poe2tradesearch/releases/tag/v0.5.23.2")]
+        [InlineData("https://github.com.example.com/morecool/poe2tradesearch/", AppVersion.ReleasePage)]
+        [InlineData("https://github.com/morecool/poe2tradesearch/../../other/repo", AppVersion.ReleasePage)]
+        [InlineData("http://github.com/morecool/poe2tradesearch/releases", AppVersion.ReleasePage)]
+        [InlineData("file:///C:/Windows/notepad.exe", AppVersion.ReleasePage)]
+        [InlineData("", AppVersion.ReleasePage)]
+        [InlineData(null, AppVersion.ReleasePage)]
+        public void ReleaseUrl(string htmlUrl, string expected)
+        {
+            Assert.Equal(expected, AppVersion.ReleaseUrl(htmlUrl));
+        }
     }
 }
