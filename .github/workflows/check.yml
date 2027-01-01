@@ -26,3 +26,13 @@ jobs:
 
     - name: Build
       run: msbuild Poe2TradeSearch.sln /p:Configuration=Release /p:Platform="Any CPU" /v:minimal
+
+    # 시험용 실행 파일. 실행 결과 페이지의 Artifacts에서 내려받는다.
+    - uses: actions/upload-artifact@v4
+      with:
+        name: Poe2TradeSearch-test
+        path: |
+          bin/Release/Poe2TradeSearch.exe
+          bin/Release/Poe2TradeSearch.exe.config
+          bin/Release/data/
+        if-no-files-found: error
