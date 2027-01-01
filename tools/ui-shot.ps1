@@ -96,8 +96,9 @@ Call "ItemTextParser" @($sword, $false) | Out-Null
 Call "SetSearchButtonText" @($true) | Out-Null
 Price $prices 55 "최저가 2 엑잘 ~ 5 카오스`n많은 가격 5 엑잘(3개)"
 Save "1-rare"
+if ($win.FindName("tbReqLvMax").Text -ne "55" -or $win.FindName("ckReqLv").IsChecked) { throw "착용 레벨이 잘못 채워졌습니다" }
 
-Call "SetPriceStatus" @("조건이 너무 많습니다.`n옵션을 줄이고 다시 검색하세요") | Out-Null
+Call "SetPriceStatus" @("조건이 너무 많습니다. 옵션을 줄이거나`n거래소에서 찾기를 누르세요") | Out-Null
 $win.FindName("tkPriceCount").Text = ""
 Call "ShowTooManyConditions" @($true) | Out-Null
 Save "2-too-many"

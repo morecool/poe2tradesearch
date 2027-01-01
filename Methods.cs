@@ -24,6 +24,8 @@ namespace Poe2TradeSearch
             tbSocketMax.Text = "";
             tbLvMin.Text = "";
             tbLvMax.Text = "";
+            tbReqLvMin.Text = "";
+            tbReqLvMax.Text = "";
             tbQualityMin.Text = "";
             tbQualityMax.Text = "";
             tkDetail.Text = "";
@@ -40,6 +42,7 @@ namespace Poe2TradeSearch
 
             cbAiiCheck.IsChecked = false;
             ckLv.IsChecked = false;
+            ckReqLv.IsChecked = false;
             ckQuality.IsChecked = false;
             ckSocket.IsChecked = false;
             ckUnidentify.IsChecked = false;
@@ -63,7 +66,7 @@ namespace Poe2TradeSearch
             cbOrbs.FontWeight = FontWeights.Normal;
             cbSplinters.FontWeight = FontWeights.Normal;
 
-            ckLv.Content = mParserData.Level.Text[0];
+            ckLv.Content = "아이템 레벨";
             ckLv.FontWeight = FontWeights.Normal;
             ckLv.ClearValue(Control.ForegroundProperty);
             ckLv.ClearValue(Control.BorderBrushProperty);
@@ -1183,6 +1186,7 @@ namespace Poe2TradeSearch
                     if (bdExchange.Visibility != Visibility.Visible)
                     {
                         tbLvMin.Text = Regex.Replace(lItemOption[is_gem ? PS.Level.Text[z] : PS.ItemLevel.Text[z]], "[^0-9]", "");
+                        tbReqLvMax.Text = ItemText.RequiredLevel(itemText); // 값만 채우고 체크는 사용자가 한다
                         tbQualityMin.Text = item_quality;
 
                         string[] Influences = { PS.ShaperItem.Text[z], PS.ElderItem.Text[z], PS.CrusaderItem.Text[z], PS.RedeemerItem.Text[z], PS.HunterItem.Text[z], PS.WarlordItem.Text[z] };
@@ -1223,6 +1227,7 @@ namespace Poe2TradeSearch
                         }
                         else if (is_gem)
                         {
+                            ckLv.Content = "젬 레벨";
                             ckLv.IsChecked = lItemOption[PS.Level.Text[z]].IndexOf(" (" + PS.Max.Text[z]) > 0;
                             ckQuality.IsChecked = ckLv.IsChecked == true && item_quality != "" && int.Parse(item_quality) > 19;
                         }
@@ -1276,7 +1281,12 @@ namespace Poe2TradeSearch
                         // (안 멈추면 새 결과가 뜨기 전에 창이 사라짐. RestartHideTimer가 새 결과 표시 후 다시 시작)
                         mHideTimer?.Stop();
 
-                        if (mConfigData.Options.AutoSearchDelay > 0 && !mSkipAutoSearch)
+                        // 장비에 자동 체크된 옵션이 없으면 시세가 의미 없으므로 사용자가 고른 뒤 검색하게 한다.
+                        // 고유(이름)와 경로석(등급)은 옵션이 없어도 조건이 분명하고, 미확인은 고를 옵션이 없다.
+                        bool needsManualSearch = (rarity_id == "magic" || rarity_id == "rare") && !is_unIdentify && !is_map
+                            && bdExchange.Visibility != Visibility.Visible && !HasCheckedOption();
+
+                        if (mConfigData.Options.AutoSearchDelay > 0 && !mSkipAutoSearch && !needsManualSearch)
                         {
                             if (bdExchange.Visibility == Visibility.Visible && cbOrbs.SelectedIndex >= 0 && mItemBaseName != null)
                             {
@@ -1299,7 +1309,8 @@ namespace Poe2TradeSearch
                             liPrice.Items.Clear();
                             tkPriceCount.Text = "";
                             cbPriceListTotal.Text = "0/0 검색";
-                            SetPriceStatus((string)tkPriceInfo.Tag); // 이전 아이템의 시세를 지운다
+                            // 이전 아이템의 시세를 지운다
+                            SetPriceStatus(needsManualSearch ? "자동으로 체크된 옵션이 없습니다.\n옵션을 고르고 다시 검색을 누르세요" : (string)tkPriceInfo.Tag);
                         }
 
                         SetSearchButtonText(RS.ServerLang == 0);
@@ -1322,6 +1333,13 @@ namespace Poe2TradeSearch
             }
         }
 
+        private bool HasCheckedOption()
+        {
+            for (int i = 0; i < 10; i++)
+                if (((CheckBox)this.FindName("tbOpt" + i + "_2")).IsChecked == true) return true;
+            return false;
+        }
+
         private ItemOption GetItemOptions()
         {
             ItemOption itemOption = new ItemOption();
@@ -1331,6 +1349,7 @@ namespace Poe2TradeSearch
             itemOption.ChkQuality = ckQuality.IsChecked == true;
             itemOption.ChkUnidentify = ckUnidentify.IsChecked == true;
             itemOption.ChkLv = ckLv.IsChecked == true;
+            itemOption.ChkReqLv = ckReqLv.IsChecked == true;
             itemOption.ByType = mItemTypeOption != "" && ckSameBase.IsChecked != true;
 
             itemOption.SocketMin = StrToDouble(tbSocketMin.Text, 99999);
@@ -1341,6 +1360,8 @@ namespace Poe2TradeSearch
             itemOption.QualityMax = StrToDouble(tbQualityMax.Text, 99999);
             itemOption.LvMin = StrToDouble(tbLvMin.Text, 99999);
             itemOption.LvMax = StrToDouble(tbLvMax.Text, 99999);
+            itemOption.ReqLvMin = StrToDouble(tbReqLvMin.Text, 99999);
+            itemOption.ReqLvMax = StrToDouble(tbReqLvMax.Text, 99999);
 
             itemOption.PriceMin = tbPriceFilterMin.Text == "" ? 0 : StrToDouble(tbPriceFilterMin.Text, 99999);
             itemOption.RarityAt = (byte)(cbRarity.Items.Count > 1 ? cbRarity.SelectedIndex : 0);
@@ -1460,6 +1481,13 @@ namespace Poe2TradeSearch
             if (itemOptions.ChkUnidentify) misc.Identified = new q_Option { Option = "false" };
             if (misc.Ilvl != null || misc.Gem_level != null || misc.Corrupted != null || misc.Identified != null)
                 JQ.Filters.Misc = new q_Misc_filters { Filters = misc };
+
+            q_Min_And_Max reqLevel = itemOptions.ChkReqLv ? TradeQuery.Range(itemOptions.ReqLvMin, itemOptions.ReqLvMax) : null;
+            if (reqLevel != null)
+            {
+                JQ.Filters.Req = new q_Req_filters();
+                JQ.Filters.Req.Filters.Level = reqLevel;
+            }
 
             // map_filters: 맵 티어 체크 또는 경로석 속성(map.*) 행이 체크됐을 때만 포함
             bool useMapTier = Inherit == "map" && itemOptions.ChkLv == true;
@@ -1688,8 +1716,12 @@ namespace Poe2TradeSearch
                             msg = error;
                             if (error == TradeError.TooManyConditions)
                             {
-                                msg = "조건이 너무 많습니다.\n옵션을 줄이고 다시 검색하세요";
-                                UpdatePriceUi(ct, () => ShowTooManyConditions(true));
+                                msg = "조건이 너무 많습니다. 옵션을 줄이거나\n거래소에서 찾기를 누르세요";
+                                UpdatePriceUi(ct, delegate ()
+                                {
+                                    mComplexQuery = json_entity;
+                                    ShowTooManyConditions(true);
+                                });
                             }
                         }
                     }
@@ -1879,6 +1911,7 @@ namespace Poe2TradeSearch
 
         private Thread priceThread = null;
         private System.Threading.CancellationTokenSource mPriceCts = null;
+        private string mComplexQuery = null; // 조건이 많아 거절당한 요청. 같은 조건이면 다시 묻지 않고 브라우저로 연다.
         private bool mTooManyConditions = false; // 조건이 많아 거래소가 거절한 상태. UI 스레드에서만 쓴다.
 
         private void ShowTooManyConditions(bool on)

@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Poe2TradeSearch
 {
@@ -96,12 +97,24 @@ namespace Poe2TradeSearch
                 q_Map_filters_filters map = filters.Map.Filters;
                 score += 5 + Count(map.Tier, map.Revives, map.Iir, map.Packsize, map.Bonus, map.MagicMonsters, map.RareMonsters);
             }
+            if (filters.Req != null) score += 5 + Count(filters.Req.Filters.Level);
             return score;
         }
 
         private static int Count(params object[] conditions)
         {
             return 5 * Array.FindAll(conditions, c => c != null).Length;
+        }
+
+        /// <summary>
+        /// 같은 조건을 거래소 사이트에서 여는 주소. 로그인한 브라우저는 조건을 더 많이 쓸 수 있다.
+        /// 주소가 약 2,000자를 넘으면 윈도우가 열지 못하므로 결과에 영향이 없는 부분을 뺀다.
+        /// </summary>
+        internal static string BrowserUrl(string searchUrl, string json)
+        {
+            json = Regex.Replace(json, @"\{""disabled"":true,""id"":""[^""]*"",""value"":\{[^}]*\}\},?", "");
+            json = json.Replace(",]", "]").Replace("\"disabled\":false,", "").Replace(",\"disabled\":false", "");
+            return searchUrl + "?q=" + Uri.EscapeDataString(json).Replace("%3A", ":").Replace("%2C", ",");
         }
 
         internal static string ToJson(JsonData data)
@@ -294,7 +307,24 @@ namespace Poe2TradeSearch
         [DataMember(Name = "armour_filters", EmitDefaultValue = false)]
         internal q_Disabled_filters Armour = null;
         [DataMember(Name = "req_filters", EmitDefaultValue = false)]
-        internal q_Disabled_filters Req = null;
+        internal q_Req_filters Req = null;
+    }
+
+    [DataContract]
+    internal class q_Req_filters_filters
+    {
+        [DataMember(Name = "lvl", EmitDefaultValue = false)]
+        internal q_Min_And_Max Level = null;
+    }
+
+    [DataContract]
+    internal class q_Req_filters
+    {
+        [DataMember(Name = "disabled")]
+        internal bool Disabled = false;
+
+        [DataMember(Name = "filters")]
+        internal q_Req_filters_filters Filters = new q_Req_filters_filters();
     }
 
     [DataContract]

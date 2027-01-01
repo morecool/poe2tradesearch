@@ -46,6 +46,7 @@ namespace Poe2TradeSearch
             public byte Corrupt;
             public bool ByType;
             public bool ChkLv;
+            public bool ChkReqLv; // 착용(요구) 레벨
             public bool ChkSocket;
             public bool ChkQuality;
             public bool ChkUnidentify;
@@ -57,6 +58,8 @@ namespace Poe2TradeSearch
             public double QualityMax;
             public double LvMin;
             public double LvMax;
+            public double ReqLvMin;
+            public double ReqLvMax;
             public double PriceMin;
             public List<Itemfilter> itemfilters = new List<Itemfilter>();
         }

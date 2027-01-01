@@ -58,6 +58,51 @@ namespace Poe2TradeSearch.Tests
             Assert.Equal(expected, TradeQuery.IsAnyRarityByDefault(rarity, root, isUnidentified));
         }
 
+        [Fact]
+        public void 착용_레벨은_요구사항_조건으로_보낸다()
+        {
+            JsonData data = new JsonData { Query = Item("", "", "weapon.twosword", false, true) };
+            data.Query.Stats = new[] { new q_Stats { Type = "and", Filters = new q_Stats_filters[0] } };
+            int before = TradeQuery.EstimateScore(data);
+            Assert.DoesNotContain("req_filters", TradeQuery.ToJson(data));
+
+            data.Query.Filters.Req = new q_Req_filters();
+            data.Query.Filters.Req.Filters.Level = TradeQuery.Range(TradeQuery.NoValue, 55);
+            Assert.Contains("\"req_filters\":{\"disabled\":false,\"filters\":{\"lvl\":{\"max\":55}}}", TradeQuery.ToJson(data));
+            Assert.Equal(before + 10, TradeQuery.EstimateScore(data));
+        }
+
+        // 조건이 많아 거절당하면 같은 조건을 브라우저로 연다. 윈도우는 약 2,080자를 넘는 주소를 열지 못한다.
+        [Fact]
+        public void 브라우저_주소에는_켜진_조건만_짧게_넣는다()
+        {
+            q_Stats_filters Stat(int n, bool disabled) => new q_Stats_filters
+            {
+                Id = "explicit.stat_" + (1000000000 + n), Disabled = disabled,
+                Value = new q_Min_And_Max { Min = n, Max = TradeQuery.NoValue }
+            };
+            JsonData data = new JsonData { Query = Item("", "지휘관 검", "weapon.twosword", false, false) };
+            data.Query.Status.Option = "securable";
+            data.Query.Stats = new[]
+            {
+                new q_Stats { Type = "and", Filters = Enumerable.Range(0, 10).Select(n => Stat(n, n == 3 || n == 9)).ToArray() },
+                new q_Stats { Type = "count", Value = new q_Min_And_Max { Min = 1, Max = TradeQuery.NoValue }, Filters = Enumerable.Range(20, 6).Select(n => Stat(n, false)).ToArray() }
+            };
+
+            string url = TradeQuery.BrowserUrl("https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast", TradeQuery.ToJson(data));
+            Assert.True(url.Length < 2000, url.Length.ToString());
+
+            using (var json = System.Text.Json.JsonDocument.Parse(System.Uri.UnescapeDataString(url.Substring(url.IndexOf("?q=") + 3))))
+            {
+                var query = json.RootElement.GetProperty("query");
+                Assert.Equal("지휘관 검", query.GetProperty("type").GetString());
+                var stats = query.GetProperty("stats");
+                Assert.Equal(new[] { 0, 1, 2, 4, 5, 6, 7, 8 }, stats[0].GetProperty("filters").EnumerateArray().Select(x => x.GetProperty("value").GetProperty("min").GetInt32()));
+                Assert.Equal(6, stats[1].GetProperty("filters").GetArrayLength());
+                Assert.Equal(1, stats[1].GetProperty("value").GetProperty("min").GetInt32());
+            }
+        }
+
         // 2027-01-01에 거래소가 실제로 매긴 점수와 같은지
         [Fact]
         public void 점수를_거래소와_똑같이_계산한다()

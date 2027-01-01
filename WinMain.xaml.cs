@@ -284,9 +284,10 @@ namespace Poe2TradeSearch
                     return;
                 }
 
-                if (mConfigData.Options.ServerRedirect)
+                string tradeUrl = RS.TradeUrl[RS.ServerLang] + RS.ServerType;
+                if (mConfigData.Options.ServerRedirect || sEntity == mComplexQuery)
                 {
-                    Process.Start(RS.TradeApi[RS.ServerLang] + RS.ServerType + "/?redirect&source=" + Uri.EscapeDataString(sEntity));
+                    if (!OpenBrowser(TradeQuery.BrowserUrl(tradeUrl, sEntity))) return;
                 }
                 else
                 {
@@ -339,6 +340,11 @@ namespace Poe2TradeSearch
                                 MessageBoxButton.OK, MessageBoxImage.Warning
                             );
                         }
+                        else if (error == TradeError.TooManyConditions)
+                        {
+                            // 로그인한 브라우저는 조건을 더 많이 쓸 수 있으므로 같은 조건을 넘긴다.
+                            if (ReferenceEquals(searchedItem, mItemBaseName) && OpenBrowser(TradeQuery.BrowserUrl(tradeUrl, sEntity))) Hide();
+                        }
                         else
                         {
                             ForegroundMessage(
@@ -356,6 +362,21 @@ namespace Poe2TradeSearch
             }
 
             Hide();
+        }
+
+        private bool OpenBrowser(string url)
+        {
+            try
+            {
+                Process.Start(url);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write("[BROWSER] 열기 실패: " + ex.Message + "\r\n");
+                ForegroundMessage("거래소 화면을 열지 못했습니다. 기본 브라우저를 확인해주세요.", "에러", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
         }
 
         private void Button_Click_1(object sender, RoutedEventArgs e)

@@ -97,6 +97,7 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Compile Include="Contracts.cs" />
+    <Compile Include="Core\ItemText.cs" />
     <Compile Include="Core\Json.cs" />
     <Compile Include="Core\LeagueName.cs" />
     <Compile Include="Core\StatMatcher.cs" />
