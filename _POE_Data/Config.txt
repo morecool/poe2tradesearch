@@ -11,8 +11,7 @@
 			"auto_check_unique":true,
 			"auto_check_totalres":true,
 			"auto_select_pseudo":true,
-			"auto_select_corrupt":"no",
-			"auto_select_bytype":""
+			"auto_select_corrupt":"no"
 		},
 	"shortcuts":[
 {"keycode":27,"value":"{Close}","Detail":"창 닫기 (ESC)"},

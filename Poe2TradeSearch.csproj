@@ -97,10 +97,13 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Compile Include="Contracts.cs" />
+    <Compile Include="Core\Json.cs" />
     <Compile Include="Core\LeagueName.cs" />
     <Compile Include="Core\StatMatcher.cs" />
     <Compile Include="Core\StatTables.cs" />
     <Compile Include="Core\TradeData.cs" />
+    <Compile Include="Core\TradeError.cs" />
+    <Compile Include="Core\TradeQuery.cs" />
     <Compile Include="Core\WeaponDps.cs" />
     <Compile Include="Methods.cs" />
     <Compile Include="Configure.cs" />

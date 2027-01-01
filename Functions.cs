@@ -404,29 +404,6 @@ namespace Poe2TradeSearch
         }
     }
 
-    internal static class Json
-    {
-        internal static string Serialize<T>(object obj) where T : class
-        {
-            DataContractJsonSerializer dcsJson = new DataContractJsonSerializer(typeof(T));
-            using (MemoryStream mS = new MemoryStream())
-            {
-                dcsJson.WriteObject(mS, obj);
-                return Encoding.UTF8.GetString(mS.ToArray());
-            }
-        }
-
-        internal static T Deserialize<T>(string strData) where T : class
-        {
-            DataContractJsonSerializer dcsJson = new DataContractJsonSerializer(typeof(T));
-            byte[] byteArray = Encoding.UTF8.GetBytes(strData);
-            using (MemoryStream mS = new MemoryStream(byteArray))
-            {
-                return (dcsJson.ReadObject(mS) as T);
-            }
-        }
-    }
-
     public partial class WinMain : Window
     {
         // 거래소 API가 반환한 id(검색 id / listing id)를 URL·Process.Start에 쓰기 전 검증.
@@ -649,7 +626,14 @@ namespace Poe2TradeSearch
 
         private string SendHTTP(string entity, string urlString, int timeout = 5)
         {
+            return SendHTTP(entity, urlString, timeout, out _);
+        }
+
+        // 실패하면 null을 돌려주고 error에 사용자에게 보여 줄 이유를 담는다.
+        private string SendHTTP(string entity, string urlString, int timeout, out string error)
+        {
             string result = "";
+            error = "";
 
             try
             {
@@ -706,23 +690,33 @@ namespace Poe2TradeSearch
             {
                 // 429(또는 거래소 차단) 응답도 헤더를 읽어 차단 시각을 반영한다.
                 // using으로 응답을 닫아 연결 풀 고갈 방지 (429 반복 시 중요).
-                string status = "?";
+                int status = 0;
+                string body = null;
                 using (HttpWebResponse resp = wex.Response as HttpWebResponse)
                 {
                     if (resp != null)
                     {
                         CaptureRateLimit(resp);
-                        status = ((int)resp.StatusCode).ToString();
+                        status = (int)resp.StatusCode;
+                        try
+                        {
+                            using (StreamReader reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                                body = reader.ReadToEnd();
+                        }
+                        catch (Exception ex) { body = "(본문 읽기 실패: " + ex.Message + ")"; }
                     }
                 }
 
-                AppLog.Write(string.Format("[SENDHTTP] {0} STATUS:{1} URL:{2}\r\nERR:{3}\r\nBODY:{4}\r\n\r\n",
-                    wex.GetType().Name, status, urlString, wex.Message, entity ?? "null"));
+                error = TradeError.Describe(status, body, wex.Status == WebExceptionStatus.Timeout);
+                string answer = body == null ? "없음" : body.Substring(0, Math.Min(body.Length, 500));
+                AppLog.Write(string.Format("[SENDHTTP] {0} STATUS:{1} URL:{2}\r\nERR:{3}\r\nANSWER:{4}\r\nBODY:{5}\r\n\r\n",
+                    wex.Status, status, urlString, wex.Message, answer, entity ?? "null"));
                 return null;
             }
             catch (Exception ex)
             {
                 AppLog.Write(string.Format("[SENDHTTP] {0} URL:{1}\r\nERR:{2}\r\nBODY:{3}\r\n\r\n", ex.GetType().Name, urlString, ex.Message, entity ?? "null"));
+                error = "거래소 요청 중 오류가 발생했습니다";
                 return null;
             }
 

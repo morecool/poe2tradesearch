@@ -216,14 +216,20 @@ namespace Poe2TradeSearch
             }
 
             // 활성 거래소 리그 목록 백그라운드 프리페치 및 만료 리그 자동 전환
-            ThreadPool.QueueUserWorkItem(_ =>
+            // 못 받으면 종료된 리그로 계속 검색해 모두 실패하므로, 받을 때까지 간격을 늘려 가며 다시 시도한다.
+            System.Threading.Tasks.Task.Run(async () =>
             {
-                bool success;
-                var list = FetchLeagues(mConfigData?.Options?.TradeServer ?? 0, out success);
-                if (success && list != null && list.Count > 0)
+                for (int delay = 10; ; delay = Math.Min(delay * 2, 300))
                 {
-                    EnsureValidLeague(list);
-                    Dispatcher.BeginInvoke(new Action(UpdateTitle)); // 방금 받은 한글 이름 반영
+                    bool success;
+                    var list = FetchLeagues(mConfigData?.Options?.TradeServer ?? 0, out success);
+                    if (success)
+                    {
+                        EnsureValidLeague(list);
+                        _ = Dispatcher.BeginInvoke(new Action(UpdateTitle)); // 방금 받은 한글 이름 반영
+                        return;
+                    }
+                    await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(delay));
                 }
             });
         }
@@ -321,12 +327,13 @@ namespace Poe2TradeSearch
                     // 응답을 기다리는 동안 UI를 막지 않는다. 버튼은 중복 요청을 막기 위해 잠근다.
                     ItemBaseName searchedItem = mItemBaseName;
                     string request_result = null;
+                    string error = "";
                     btnSearch.IsEnabled = false;
                     try
                     {
                         request_result = await System.Threading.Tasks.Task.Run(() =>
                         {
-                            string response = SendHTTP(sEntity, RS.TradeApi[RS.ServerLang] + RS.ServerType, mConfigData.Options.ServerTimeout);
+                            string response = SendHTTP(sEntity, RS.TradeApi[RS.ServerLang] + RS.ServerType, mConfigData.Options.ServerTimeout, out error);
                             if (!string.IsNullOrEmpty(response))
                             {
                                 try
@@ -357,8 +364,7 @@ namespace Poe2TradeSearch
                         else
                         {
                             ForegroundMessage(
-                                "현재 거래소 접속이 원활하지 않을 수 있습니다." + '\n'
-                                + "한/영 서버의 거래소 접속을 확인 하신후 다시 시도하세요.",
+                                string.IsNullOrEmpty(error) ? "거래소가 빈 응답을 보냈습니다. 다시 시도해주세요." : error,
                                 "검색 실패",
                                 MessageBoxButton.OK, MessageBoxImage.Information
                             );
@@ -554,10 +560,12 @@ namespace Poe2TradeSearch
                 // 최저값으로 파싱한 행에는 실제 수치가 없으므로 원문을 다시 파싱한다.
                 if (mParsedWithMinTier && !string.IsNullOrEmpty(mLastItemText))
                 {
+                    bool sameBase = ckSameBase.IsChecked == true;
                     mSkipAutoSearch = true;
                     try { ItemTextParser(mLastItemText); }
                     finally { mSkipAutoSearch = false; }
                     SetExactChecked(true); // 파싱이 꺼 놓은 체크를 되돌린다
+                    ckSameBase.IsChecked = sameBase;
                 }
             }
             ApplyExactRows(isExact);
@@ -635,12 +643,11 @@ namespace Poe2TradeSearch
             }
         }
 
-        private void cbName_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        // 사용자가 누를 때만 온다 (파싱 중 코드로 바꾸는 것은 Click이 아니다).
+        private void ckSameBase_Click(object sender, RoutedEventArgs e)
         {
-            SetSearchButtonText(RS.ServerLang == 0);
-
-            // 파싱 중 변경은 핸들러를 떼고 하므로 여기로 오지 않는다.
-            if (cbName.SelectedIndex >= 0) RestartPriceSearch();
+            tkPrice_ReSet(null, null);
+            RestartPriceSearch();
         }
 
         private void Button_Click_4(object sender, RoutedEventArgs e)

@@ -1029,21 +1029,16 @@ namespace Poe2TradeSearch
                     // ── 5) 이름/희귀도/교환·기타 UI 세팅 ──
                     void ApplyItemInfoUi()
                     {
-                    cbName.SelectionChanged -= cbName_SelectionChanged;
                     cbName.Items.Clear();
                     cbName.Items.Add((Regex.Replace(mItemBaseName.NameKR, @"\([a-zA-Z\,\s']+\)$", "") + " " + Regex.Replace(mItemBaseName.TypeKR, @"\([a-zA-Z\,\s']+\)$", "")).Trim());
-                    // 거래소 종류를 아는 장비만 유형 검색을 제공한다. 고유 아이템은 이름이 빠지면 의미가 없어 제외.
+                    // 거래소 종류를 아는 장비만 종류로 검색할 수 있다. 고유 아이템은 이름이 빠지면 의미가 없어 제외.
                     if (rarity_id == "unique" || !RS.lItemClass.TryGetValue(item_category.Replace(" ", ""), out mItemTypeOption))
                         mItemTypeOption = "";
-                    if (mItemTypeOption != "")
-                        cbName.Items.Add("아이템 유형으로 검색합니다 (" + item_category + ")");
                     cbName.SelectedIndex = 0;
-                    if (mItemTypeOption != "" && (rarity_id == "magic" || rarity_id == "rare"))
-                    {
-                        string[] bys = (mConfigData.Options.AutoSelectByType ?? "").ToLower().Split(',');
-                        if (Array.IndexOf(bys, mItemTypeOption.Split('.')[0]) > -1) cbName.SelectedIndex = 1;
-                    }
-                    cbName.SelectionChanged += cbName_SelectionChanged;
+
+                    // 마법·희귀 장비는 종류로 검색하는 것이 기본이다. 일반·미확인 장비는 베이스가 가격을 정하므로 켜 둔다.
+                    ckSameBase.IsEnabled = mItemTypeOption != "";
+                    ckSameBase.IsChecked = mItemTypeOption != "" && (is_unIdentify || (rarity_id != "magic" && rarity_id != "rare"));
 
                     cbRarity.SelectedValue = item_rarity;
                     if (cbRarity.SelectedIndex == -1)
@@ -1212,7 +1207,7 @@ namespace Poe2TradeSearch
             itemOption.ChkQuality = ckQuality.IsChecked == true;
             itemOption.ChkUnidentify = ckUnidentify.IsChecked == true;
             itemOption.ChkLv = ckLv.IsChecked == true;
-            itemOption.ByType = cbName.SelectedIndex == 1;
+            itemOption.ByType = mItemTypeOption != "" && ckSameBase.IsChecked != true;
 
             itemOption.SocketMin = StrToDouble(tbSocketMin.Text, 99999);
             itemOption.SocketMax = StrToDouble(tbSocketMax.Text, 99999);
@@ -1294,28 +1289,23 @@ namespace Poe2TradeSearch
                 byte lang_type = mItemBaseName.LangType;
                 string Inherit = mItemBaseName.Ids.Length > 0 ? mItemBaseName.Ids[0] : "any";
 
-                // 글로벌 서버는 영문 이름/타입으로 검색해야 함
-                JQ.Name = RS.ServerLang == 1 ? mItemBaseName.NameEN : mItemBaseName.NameKR;
-                JQ.Type = RS.ServerLang == 1 ? mItemBaseName.TypeEN : mItemBaseName.TypeKR;
-
                 JQ.Stats = new q_Stats[1] { new q_Stats { Type = "and", Filters = new q_Stats_filters[0] } };
                 JQ.Status.Option = "securable";
 
+                string rarityId = itemOptions.RarityAt > 0 ? mParserData.Rarity.Entries[itemOptions.RarityAt - 1].Id : null;
+                JQ.Filters.Type.Filters.Rarity = rarityId == null ? null : new q_Option { Option = rarityId };
+
                 string categoryOption = Inherit == "jewel" ? Inherit : string.Join(".", mItemBaseName.Ids);
-                if (itemOptions.ByType && mItemTypeOption != "") categoryOption = mItemTypeOption;
-                JQ.Filters.Type.Filters.Category = string.IsNullOrEmpty(categoryOption) ? null : new q_Option { Option = categoryOption };
-                JQ.Filters.Type.Filters.Rarity.Option = itemOptions.RarityAt > 0 ? (mParserData.Rarity.Entries[itemOptions.RarityAt - 1].Id) : "any";
-                //JQ.Filters.Type.Filters.Rarity.Option = itemOptions.RarityAt > 0 ? RS.lRarity.ElementAt(itemOptions.RarityAt - 1).Key.ToLower() : "any";
+                if (itemOptions.ByType) categoryOption = mItemTypeOption;
+                // 글로벌 서버는 영문 이름/타입으로 검색해야 함
+                bool isGlobal = RS.ServerLang == 1;
+                TradeQuery.SetItem(JQ, isGlobal ? mItemBaseName.NameEN : mItemBaseName.NameKR, isGlobal ? mItemBaseName.TypeEN : mItemBaseName.TypeKR,
+                    categoryOption, rarityId == "unique", itemOptions.ByType);
 
                 JQ.Filters.Trade.Disabled = mConfigData.Options.SearchBeforeDay == 0;
                 JQ.Filters.Trade.Filters.Indexed.Option = BeforeDayToString(mConfigData.Options.SearchBeforeDay);
-                JQ.Filters.Trade.Filters.Price.Min = 99999;
-                JQ.Filters.Trade.Filters.Price.Max = 99999;
-
                 if (itemOptions.PriceMin > 0)
-                {
-                    JQ.Filters.Trade.Filters.Price.Min = itemOptions.PriceMin;
-                }
+                    JQ.Filters.Trade.Filters.Price = TradeQuery.Range(itemOptions.PriceMin, TradeQuery.NoValue);
 
                 // equipment_filters: 홈(rune_sockets) 체크 또는 DPS(equip.*) 행이 체크됐을 때만 포함
                 List<Itemfilter> equipProps = itemOptions.itemfilters.FindAll(f => f.id.StartsWith("equip.") && !f.disabled);
@@ -1328,24 +1318,21 @@ namespace Poe2TradeSearch
                         JQ.Filters.Equipment.Filters.Set(f.id.Substring(6), new q_Min_And_Max { Min = f.min, Max = f.max });
                 }
 
-                // type_filters: 퀄리티 체크시 포함, 미체크시 99999 → 직렬화 후 제거됨
-                JQ.Filters.Type.Filters.Quality.Min = itemOptions.ChkQuality == true ? itemOptions.QualityMin : 99999;
-                JQ.Filters.Type.Filters.Quality.Max = itemOptions.ChkQuality == true ? itemOptions.QualityMax : 99999;
+                if (itemOptions.ChkQuality)
+                    JQ.Filters.Type.Filters.Quality = TradeQuery.Range(itemOptions.QualityMin, itemOptions.QualityMax);
 
-                // misc_filters: 부패/레벨 체크시에만 포함
-                bool useMisc = itemOptions.Corrupt != 0
-                    || itemOptions.ChkUnidentify == true
-                    || (Inherit != "map" && itemOptions.ChkLv == true);
-                if (useMisc)
+                // misc_filters: 타락/미확인/레벨을 쓸 때만 포함
+                q_Misc_filters_filters misc = new q_Misc_filters_filters();
+                if (itemOptions.ChkLv && Inherit != "map")
                 {
-                    JQ.Filters.Misc = new q_Misc_filters();
-                    JQ.Filters.Misc.Filters.Ilvl.Min = itemOptions.ChkLv == true && Inherit != "gem" && Inherit != "map" ? itemOptions.LvMin : 99999;
-                    JQ.Filters.Misc.Filters.Ilvl.Max = itemOptions.ChkLv == true && Inherit != "gem" && Inherit != "map" ? itemOptions.LvMax : 99999;
-                    JQ.Filters.Misc.Filters.Gem_level.Min = itemOptions.ChkLv == true && Inherit == "gem" ? itemOptions.LvMin : 99999;
-                    JQ.Filters.Misc.Filters.Gem_level.Max = itemOptions.ChkLv == true && Inherit == "gem" ? itemOptions.LvMax : 99999;
-                    JQ.Filters.Misc.Filters.Corrupted.Option = itemOptions.Corrupt == 1 ? "true" : (itemOptions.Corrupt == 2 ? "false" : "any");
-                    JQ.Filters.Misc.Filters.Identified.Option = itemOptions.ChkUnidentify == true ? "false" : "any";
+                    q_Min_And_Max level = TradeQuery.Range(itemOptions.LvMin, itemOptions.LvMax);
+                    if (Inherit == "gem") misc.Gem_level = level;
+                    else misc.Ilvl = level;
                 }
+                if (itemOptions.Corrupt != 0) misc.Corrupted = new q_Option { Option = itemOptions.Corrupt == 1 ? "true" : "false" };
+                if (itemOptions.ChkUnidentify) misc.Identified = new q_Option { Option = "false" };
+                if (misc.Ilvl != null || misc.Gem_level != null || misc.Corrupted != null || misc.Identified != null)
+                    JQ.Filters.Misc = new q_Misc_filters { Filters = misc };
 
                 // map_filters: 맵 티어 체크 또는 경로석 속성(map.*) 행이 체크됐을 때만 포함
                 bool useMapTier = Inherit == "map" && itemOptions.ChkLv == true;
@@ -1426,14 +1413,6 @@ namespace Poe2TradeSearch
                             {
                                 error_filter = true;
                                 itemOptions.itemfilters[i].isNull = true;
-
-                                // 오류 방지를 위해 널값시 아무거나 추가
-                                andFilters.Add(new q_Stats_filters
-                                {
-                                    Id = "temp_ids",
-                                    Disabled = true,
-                                    Value = new q_Min_And_Max { Min = 99999, Max = 99999 }
-                                });
                             }
                         }
                     }
@@ -1445,30 +1424,7 @@ namespace Poe2TradeSearch
                 //if (!ckSocket.Dispatcher.CheckAccess())
                 //else if (ckSocket.Dispatcher.CheckAccess())
 
-                string sEntity = Json.Serialize<JsonData>(jsonData);
-
-                if (itemOptions.ByType || JQ.Name == "" || JQ.Filters.Type.Filters.Rarity.Option != "unique")
-                {
-                    sEntity = sEntity.Replace("\"name\":\"" + JQ.Name + "\",", "");
-
-                    if (Inherit == "jewel" || itemOptions.ByType)
-                        sEntity = sEntity.Replace("\"type\":\"" + JQ.Type + "\",", "");
-                    else if (Inherit == "prophecy")
-                        sEntity = sEntity.Replace("\"type\":\"" + JQ.Type + "\",", "\"name\":\"" + JQ.Type + "\",");
-                    else if (JQ.Filters.Type?.Filters?.Category?.Option == "monster.sample")
-                        sEntity = sEntity.Replace("\"type\":\"" + JQ.Type + "\",", "\"term\":\"" + JQ.Type + "\",");
-                }
-
-                sEntity = sEntity.Replace("{\"max\":99999,\"min\":99999}", "{}").Replace("{\"max\":99999,", "{").Replace(",\"min\":99999}", "}");
-
-                sEntity = sEntity.Replace(",{\"disabled\":true,\"id\":\"temp_ids\",\"value\":{}}", "");
-                sEntity = sEntity.Replace("[{\"disabled\":true,\"id\":\"temp_ids\",\"value\":{}}", "[").Replace("[,", "[");
-
-                string tmp = "sale_type|rarity|category|corrupted|synthesised_item|shaper_item|elder_item|crusader_item|redeemer_item|hunter_item|warlord_item|map_shaped|map_elder|map_blighted";
-                sEntity = Regex.Replace(sEntity, "\"(" + tmp + ")\":{\"option\":\"any\"},?", "").Replace("},}", "}}");
-
-                // trade_filters 안의 빈 price:{} 제거
-                sEntity = sEntity.Replace(",\"price\":{}", "").Replace("\"price\":{},", "");
+                string sEntity = TradeQuery.ToJson(jsonData);
 
                 if (error_filter)
                 {
@@ -1534,7 +1490,8 @@ namespace Poe2TradeSearch
                         // search 보내기 전 강제 throttle: 한도 근접/차단이면 안전해질 때까지 대기.
                         WaitForRateLimit("trade-search-request-limit", ct);
                     }
-                    string request_result = entity.Length == 1 ? SendHTTP(json_entity, url_string, mConfigData.Options.ServerTimeout) : null;
+                    string error = "";
+                    string request_result = entity.Length == 1 ? SendHTTP(json_entity, url_string, mConfigData.Options.ServerTimeout, out error) : null;
                     ct.ThrowIfCancellationRequested();
 
                     // ninja 화폐 시세 조회 (entity.Length > 1 = 화폐 교환 모드)
@@ -1591,7 +1548,7 @@ namespace Poe2TradeSearch
                         }
                         else
                         {
-                            msg = "거래소 접속이 원활하지 않습니다";
+                            msg = error;
                         }
                     }
                     else if (request_result != null)

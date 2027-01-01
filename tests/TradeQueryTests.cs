@@ -1,0 +1,79 @@
+using Xunit;
+
+namespace Poe2TradeSearch.Tests
+{
+    public class TradeQueryTests
+    {
+        private static q_Query Item(string name, string type, string category, bool isUnique, bool byType)
+        {
+            q_Query query = new q_Query();
+            TradeQuery.SetItem(query, name, type, category, isUnique, byType);
+            return query;
+        }
+
+        // 이름 / 베이스 / 종류 중 무엇을 보내는지
+        [Theory]
+        [InlineData("파멸 고리", "루비 반지", "accessory.ring", false, true, null, null, "accessory.ring")]  // 희귀: 기본
+        [InlineData("파멸 고리", "루비 반지", "accessory.ring", false, false, null, "루비 반지", null)]      // 희귀: 동일베이스
+        [InlineData("천둥주먹", "장갑", "armour.gloves", true, false, "천둥주먹", "장갑", null)]             // 고유
+        [InlineData("고유 주얼", "루비", "jewel", true, false, "고유 주얼", "루비", null)]
+        [InlineData("희귀 주얼", "루비", "jewel", false, false, null, null, "jewel")]
+        [InlineData("", "경로석 (15등급)", "map.waystone", false, false, null, "경로석 (15등급)", null)]
+        [InlineData("", "", "weapon.bow", false, false, null, null, "weapon.bow")]
+        [InlineData("", "", "any", false, false, null, null, null)]
+        public void 아이템_조건은_필요한_것만_보낸다(string name, string type, string category, bool isUnique, bool byType,
+            string expectedName, string expectedType, string expectedCategory)
+        {
+            q_Query query = Item(name, type, category, isUnique, byType);
+            Assert.Equal(expectedName, query.Name);
+            Assert.Equal(expectedType, query.Type);
+            Assert.Equal(expectedCategory, query.Filters.Type.Filters.Category?.Option);
+        }
+
+        // 값이 없는 조건도 거래소 한도(100점)에 들어가므로 보내면 안 된다.
+        [Fact]
+        public void 쓰지_않는_조건은_보내지_않는다()
+        {
+            JsonData data = new JsonData { Query = Item("", "루비 반지", "accessory.ring", false, true) };
+            data.Sort.Price = "asc";
+            data.Query.Status.Option = "securable";
+            data.Query.Stats = new[] { new q_Stats { Type = "and", Filters = new[] {
+                new q_Stats_filters { Id = "a", Value = new q_Min_And_Max { Min = 60, Max = TradeQuery.NoValue } },
+                new q_Stats_filters { Id = "b", Value = new q_Min_And_Max { Min = TradeQuery.NoValue, Max = TradeQuery.NoValue } } } } };
+            data.Query.Filters.Trade.Filters.Indexed.Option = "1week";
+            data.Query.Filters.Misc = new q_Misc_filters();
+            data.Query.Filters.Misc.Filters.Corrupted = new q_Option { Option = "false" };
+
+            Assert.Equal("{\"query\":{\"filters\":{\"misc_filters\":{\"disabled\":false,\"filters\":{\"corrupted\":{\"option\":\"false\"}}},"
+                + "\"trade_filters\":{\"disabled\":false,\"filters\":{\"indexed\":{\"option\":\"1week\"}}},"
+                + "\"type_filters\":{\"filters\":{\"category\":{\"option\":\"accessory.ring\"}}}},"
+                + "\"stats\":[{\"filters\":[{\"disabled\":false,\"id\":\"a\",\"value\":{\"min\":60}},{\"disabled\":false,\"id\":\"b\",\"value\":{}}],\"type\":\"and\"}],"
+                + "\"status\":{\"option\":\"securable\"}},\"sort\":{\"price\":\"asc\"}}", TradeQuery.ToJson(data));
+        }
+
+        [Fact]
+        public void 빈_범위는_null이다()
+        {
+            Assert.Null(TradeQuery.Range(TradeQuery.NoValue, TradeQuery.NoValue));
+            Assert.Equal(20, TradeQuery.Range(20, TradeQuery.NoValue).Min);
+        }
+
+        // 2027-01-01에 한국·글로벌 거래소가 실제로 준 답
+        [Theory]
+        [InlineData(400, "{\"error\":{\"code\":2,\"message\":\"쿼리가 너무 복잡합니다. 사용하는 필터 개수를 줄이십시오.\\n로그인 시, 이 제한 수치가 증가합니다.\"}}", false, "옵션을 줄여주세요")]
+        [InlineData(400, "{\"error\":{\"code\":2,\"message\":\"Query is too complex. Please reduce the amount of filters used.\"}}", false, "옵션을 줄여주세요")]
+        [InlineData(400, "{\"error\":{\"code\":2,\"message\":\"Invalid query\"}}", false, "리그를 확인")]
+        [InlineData(400, "{\"error\":{\"code\":2,\"message\":\"Unknown item base type\"}}", false, "아이템 이름")]
+        [InlineData(400, "{\"error\":{\"code\":2,\"message\":\"Unknown stat provided: explicit.stat_1\"}}", false, "옵션이 있습니다")]
+        [InlineData(400, "{\"error\":{\"code\":9,\"message\":\"Something new\"}}", false, "Something new")]
+        [InlineData(403, "<html>blocked</html>", false, "차단")]
+        [InlineData(404, "<html>", false, "(404)")]
+        [InlineData(503, null, false, "서버 오류")]
+        [InlineData(0, null, true, "응답이 늦습니다")]
+        [InlineData(0, null, false, "인터넷 연결")]
+        public void 실패한_이유를_구분한다(int status, string body, bool isTimeout, string expected)
+        {
+            Assert.Contains(expected, TradeError.Describe(status, body, isTimeout));
+        }
+    }
+}
