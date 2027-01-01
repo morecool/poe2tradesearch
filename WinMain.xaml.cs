@@ -650,18 +650,6 @@ namespace Poe2TradeSearch
             RestartPriceSearch();
         }
 
-        private void Button_Click_4(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                Process.Start("https://buymeacoffee.com/poe2tools?utm_source=poe2tools_app&utm_medium=button&utm_campaign=coffee_support&utm_content=ko_KR");
-            }
-            catch (Exception)
-            {
-                ForegroundMessage("링크 열기에 실패했습니다.", "에러", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-        }
-
         private void Button_Click_3(object sender, RoutedEventArgs e)
         {
             MessageBox.Show(Application.Current.MainWindow,

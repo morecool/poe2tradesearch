@@ -47,14 +47,6 @@
 
         <TextBlock Name="cbPriceListTotal" Text="0" TextAlignment="Right" HorizontalAlignment="Left" Margin="285,59,0,0" VerticalAlignment="Top" Width="96" Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" Visibility="Hidden" />
 
-        <Button Content="☕ 개발자에게 커피 한잔" HorizontalAlignment="Left" Height="20" Margin="207,1,0,0" VerticalAlignment="Top" Width="150" Click="Button_Click_4" >
-            <Button.Resources>
-                <Style TargetType="Border">
-                    <Setter Property="CornerRadius" Value="9"/>
-                </Style>
-            </Button.Resources>
-        </Button>
-
         <Button Content="⚙"  HorizontalAlignment="Left" Height="20" Margin="392,1,0,0" VerticalAlignment="Top" Width="20" Click="Button_Click_Setting" >
             <Button.Resources>
                 <Style TargetType="Border">
