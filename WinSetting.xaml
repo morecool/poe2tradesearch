@@ -60,10 +60,10 @@
         <!-- 자동 숨김 섹션 -->
         <TextBlock Grid.Row="5" Text="시세 창 자동 숨김" FontWeight="Bold" Margin="0,0,0,10"/>
         <StackPanel Grid.Row="6" Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="숨김까지 대기(초):" VerticalAlignment="Center" Margin="0,0,8,0"/>
-            <TextBox Name="tbHideDelay" Width="48" Height="22" VerticalContentAlignment="Center"
-                     PreviewTextInput="tbHideDelay_PreviewTextInput"/>
-            <TextBlock Text="(0 = 자동 숨김 끔)" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource AppSubText}"/>
+            <CheckBox Name="ckAutoHide" Content="시간이 지나면 숨기기:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBox Name="tbHideDelay" Width="48" Height="22" VerticalContentAlignment="Center" MaxLength="4"
+                     IsEnabled="{Binding IsChecked, ElementName=ckAutoHide}" PreviewTextInput="tbHideDelay_PreviewTextInput"/>
+            <TextBlock Text="초 뒤" VerticalAlignment="Center" Margin="8,0,0,0"/>
         </StackPanel>
 
         <!-- 구분선 -->

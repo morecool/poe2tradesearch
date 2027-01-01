@@ -116,7 +116,8 @@ namespace Poe2TradeSearch
                         SearchPriceMin = 0,
                         SearchPriceCount = 20,
                         AutoSearchDelay = 30,
-                        HideDelay = 5,
+                        HideDelay = 0,
+                        SettingsVersion = ConfigOption.CurrentSettingsVersion,
                         AutoCheckUnique = true,
                         AutoCheckTotalres = true,
                         AutoSelectPseudo = true,
@@ -139,7 +140,7 @@ namespace Poe2TradeSearch
                         new ConfigShortcut { Keycode = 113, Ctrl = false, Value = "{ENTER}/hideout{ENTER}" },
                         new ConfigShortcut { Keycode = 116, Ctrl = false, Value = "{ENTER}/remaining{ENTER}" }
                     },
-                    Version = new string[] { "0.5.23.3", "0.5.23.3" }
+                    Version = new string[] { "0.5.23.4", "0.5.23.4" }
                 };
             }
         }
@@ -190,7 +191,23 @@ namespace Poe2TradeSearch
 
             // 시세 창 자동 숨김 시간(초). 0이면 자동 숨김 비활성.
             [DataMember(Name = "hide_delay")]
-            internal int HideDelay = 5;
+            internal int HideDelay = 0;
+
+            // 설정을 마지막으로 맞춘 버전. 이 값이 없는 예전 설정 파일은 0으로 읽힌다.
+            [DataMember(Name = "settings_version")]
+            internal int SettingsVersion = 0;
+
+            internal const int CurrentSettingsVersion = 1;
+
+            /// <summary>예전 설정을 지금 기본값에 맞춘다. 한 번만 바꾸며, 바꿨으면 true.</summary>
+            internal bool Migrate()
+            {
+                if (SettingsVersion >= CurrentSettingsVersion) return false;
+                // 1: 시세 창은 시간을 지정했을 때만 숨긴다. 5초는 예전 기본값이라 직접 고른 값으로 보지 않는다.
+                if (HideDelay == 5) HideDelay = 0;
+                SettingsVersion = CurrentSettingsVersion;
+                return true;
+            }
 
             [DataMember(Name = "auto_check_unique")]
             internal bool AutoCheckUnique = false;

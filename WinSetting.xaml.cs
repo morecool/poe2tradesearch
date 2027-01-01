@@ -84,7 +84,8 @@ namespace Poe2TradeSearch
                 UpdateCaptureButton(CapturedKeycode);
             }
 
-            tbHideDelay.Text = HideDelay.ToString();
+            ckAutoHide.IsChecked = HideDelay > 0;
+            tbHideDelay.Text = (HideDelay > 0 ? HideDelay : 5).ToString();
             ckUseCtrlWheel.IsChecked = UseCtrlWheel;
 
             cbTradeServer.SelectedIndex = TradeServer;
@@ -346,6 +347,13 @@ namespace Poe2TradeSearch
 
         private void btnOk_Click(object sender, RoutedEventArgs e)
         {
+            int hideDelay = 0; // 0 = 계속 떠 있음
+            if (ckAutoHide.IsChecked == true && (!int.TryParse(tbHideDelay.Text, out hideDelay) || hideDelay < 1 || hideDelay > 3600))
+            {
+                MessageBox.Show(this, "시세 창을 숨길 시간을 1~3600초로 입력해주세요.", "알림");
+                return;
+            }
+
             if (rbManual.IsChecked == true)
             {
                 if (_pendingKeycode <= 0)
@@ -364,9 +372,7 @@ namespace Poe2TradeSearch
                 UseCtrl = false;
             }
 
-            // 자동 숨김 시간 (빈값/파싱 실패 시 기본 5초)
-            int hd;
-            HideDelay = int.TryParse(tbHideDelay.Text, out hd) ? hd : 5;
+            HideDelay = hideDelay;
 
             var leagueItem = cbLeague.SelectedItem as System.Windows.Controls.ComboBoxItem;
             League = (leagueItem?.Tag?.ToString()) ?? (leagueItem?.Content?.ToString()) ?? RS.DefaultLeague;

@@ -7,7 +7,7 @@
 			"search_price_min":0,
 			"search_price_count":20,
 			"auto_search_delay":30,
-			"hide_delay":5,
+			"hide_delay":0,
 			"auto_check_unique":true,
 			"auto_check_totalres":true,
 			"auto_select_pseudo":true,
@@ -20,5 +20,5 @@
 			{"keycode":116,"ctrl":false,"value":"{ENTER}/remaining{ENTER}","Detail":"남은 몬스터 수 (F5)"}
 		],
 
-	"version":[ "0.5.23.3", "0.5.23.3" ]
+	"version":[ "0.5.23.4", "0.5.23.4" ]
 }
