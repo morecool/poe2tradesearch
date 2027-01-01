@@ -41,8 +41,8 @@ namespace Poe2TradeSearch
     /// </summary>
     internal sealed class AutoCheck
     {
-        internal const int MaxPicks = 4;
-        internal const int PerAffix = 2;
+        internal const int MaxPicks = 6;
+        internal const int PerAffix = 3;
 
         private sealed class Option
         {
@@ -174,8 +174,9 @@ namespace Poe2TradeSearch
                 pick.TierRatio = 0.5;
             }
 
+            // 하위 1/3 등급의 보조 옵션은 자리가 남아도 체크하지 않는다.
             IEnumerable<AutoCheckPick> sorted = mode == AutoCheckMode.Rarity
-                ? picks.OrderBy(p => p.Chance).ThenByDescending(p => p.Score)
+                ? picks.Where(p => p.Score >= (p.Stage > 0 ? 1 : 0)).OrderBy(p => p.Chance).ThenByDescending(p => p.Score)
                 : picks.Where(p => p.Score > 0).OrderByDescending(p => p.Score).ThenByDescending(p => p.Stage).ThenBy(p => p.TierRatio).ThenBy(p => p.Chance);
             List<AutoCheckPick> result = sorted.ToList();
 
@@ -190,7 +191,7 @@ namespace Poe2TradeSearch
             return result;
         }
 
-        /// <summary>접두어 2개와 접미어 2개를 먼저 고르고, 한쪽이 모자라면 남은 것 중 앞에서부터 채운다. 결과는 중요한 순서.</summary>
+        /// <summary>접두어 3개와 접미어 3개를 먼저 고르고, 한쪽이 모자라면 남은 것 중 앞에서부터 채운다. 결과는 중요한 순서.</summary>
         internal static List<AutoCheckPick> Select(List<AutoCheckPick> ranked)
         {
             HashSet<AutoCheckPick> chosen = new HashSet<AutoCheckPick>(ranked.Where(p => p.Kind == OptionKind.Prefix).Take(PerAffix)

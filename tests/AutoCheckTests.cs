@@ -36,22 +36,23 @@ namespace Poe2TradeSearch.Tests
         }
 
         [Fact]
-        public void 접두어와_접미어를_두_개씩_고른다()
+        public void 중요한_순서로_여섯_개까지_고른다()
         {
-            string[] picked = Picked("armour.boots", AutoCheckMode.Recommended,
-                P("이동 속도 35% 증가", 1), P("생명력 최대치 +143", 1), P("에너지 보호막 67% 증가", 1),
-                S("화염 저항 +40%", 2), S("힘 +30", 2), S("민첩 +30", 1));
-            Assert.Equal(4, picked.Length);
-            Assert.Equal(new[] { "이동 속도 35% 증가", "생명력 최대치 +143" }.OrderBy(x => x), picked.Where(x => x.Contains("속도") || x.Contains("생명력")).OrderBy(x => x));
-            Assert.Contains("화염 저항 +40%", picked);
-            Assert.Contains("민첩 +30", picked);
+            string[] picked = Picked("accessory.amulet", AutoCheckMode.Recommended,
+                P("생명력 최대치 +100", 3), P("에너지 보호막 최대치 +90", 1), P("정신력 +50", 1), P("마나 최대치 +150", 2),
+                S("모든 능력치 +20", 3), S("힘 +30", 2), S("치명타 확률 30% 증가", 1), S("시전 속도 20% 증가", 1));
+            Assert.Equal(6, picked.Length);
+            Assert.DoesNotContain("마나 최대치 +150", picked);
+            Assert.DoesNotContain("힘 +30", picked);
+            Assert.Equal(3, picked.Take(3).Count(x => x.Contains("최대치") || x.Contains("정신력"))); // 핵심 옵션이 앞에 온다 → 한도를 넘으면 뒤에서부터 뺀다
         }
 
         [Fact]
         public void 한쪽이_모자라면_다른_쪽에서_채운다()
         {
-            Assert.Equal(3, Picked("armour.boots", AutoCheckMode.Recommended,
-                P("이동 속도 35% 증가", 1), P("생명력 최대치 +143", 1), P("에너지 보호막 67% 증가", 1)).Length);
+            string hybrid = "에너지 보호막 42% 증가\n생명력 최대치 +40";
+            Assert.Equal(4, Picked("armour.boots", AutoCheckMode.Recommended,
+                P("이동 속도 35% 증가", 1), P("에너지 보호막 최대치 +45", 1), P("에너지 보호막 42% 증가", 1, hybrid), P("생명력 최대치 +40", 1, hybrid)).Length);
         }
 
         [Fact]
@@ -93,6 +94,8 @@ namespace Poe2TradeSearch.Tests
         public void 등급이_낮은_보조_옵션은_체크하지_않는다()
         {
             Assert.Empty(Picked("armour.boots", AutoCheckMode.Recommended, S("힘 +5", 8)));
+            Assert.Empty(Picked("armour.boots", AutoCheckMode.Rarity, S("힘 +5", 8), P("마나 최대치 +12", 9))); // 마나는 장화 단계표에 없다
+            Assert.Equal(2, Picked("armour.boots", AutoCheckMode.Rarity, S("힘 +30", 1), P("마나 최대치 +100", 1)).Length);
         }
 
         [Fact]
