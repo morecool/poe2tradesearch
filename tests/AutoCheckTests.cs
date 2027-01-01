@@ -122,13 +122,6 @@ namespace Poe2TradeSearch.Tests
         }
 
         [Fact]
-        public void 항상_모두_선택은_추천_순서와_같은_순서다()
-        {
-            OptionRow[] rows = { S("힘 +5", 8), P("마나 최대치 +12", 9), P("이동 속도 35% 증가", 1), S("화염 저항 +40%", 2) };
-            Assert.Equal(Picked("armour.boots", AutoCheckMode.Recommended, rows), Picked("armour.boots", AutoCheckMode.All, rows));
-        }
-
-        [Fact]
         public void 총_DPS에_든_피해_옵션은_따로_고르지_않는다()
         {
             OptionRow dps = new OptionRow { Kind = OptionKind.TotalDps, Text = "총 DPS" };

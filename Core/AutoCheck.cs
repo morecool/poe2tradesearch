@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace Poe2TradeSearch
 {
     /// <summary>자동 체크 방식. 숫자는 설정 파일(auto_check_mode)에 저장된다.</summary>
-    internal enum AutoCheckMode { Recommended = 0, Rarity = 1, Listed = 2, All = 3 }
+    internal enum AutoCheckMode { Recommended = 0, Rarity = 1, Listed = 2 }
 
     /// <summary>옵션 줄의 종류. 화면에 보이는 순서이기도 하다.</summary>
     internal enum OptionKind { TotalDps, Dps, Implicit, Prefix, Suffix, Other, Property, Empty }

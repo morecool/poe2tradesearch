@@ -239,6 +239,10 @@ namespace Poe2TradeSearch
                 if (mConfigData.Options.SearchPriceCount > 80)
                     mConfigData.Options.SearchPriceCount = 80;
 
+                // 없어진 방식(3=항상 모두 선택)은 같은 옵션을 고르는 추천 순서로 잇는다.
+                if (!Enum.IsDefined(typeof(AutoCheckMode), mConfigData.Options.AutoCheckMode))
+                    mConfigData.Options.AutoCheckMode = (int)AutoCheckMode.Recommended;
+
                 // 업데이트 오류시 Parser.txt가 지워질수 있어 존재여부 체크
                 if (File.Exists(path + "Parser.txt"))
                 {
