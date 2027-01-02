@@ -141,7 +141,7 @@ namespace Poe2TradeSearch
                         new ConfigShortcut { Keycode = 113, Ctrl = false, Value = "{ENTER}/hideout{ENTER}" },
                         new ConfigShortcut { Keycode = 116, Ctrl = false, Value = "{ENTER}/remaining{ENTER}" }
                     },
-                    Version = new string[] { "0.5.23.9", "0.5.23.9" }
+                    Version = new string[] { "0.5.23.10", "0.5.23.10" }
                 };
             }
         }

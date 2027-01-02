@@ -14,172 +14,43 @@ using System.Windows;
 
 namespace Poe2TradeSearch
 {
-    // 거래소 rate limit 강제 관리자.
-    // 거래소가 응답 헤더로 주는 규칙(x-rate-limit-ip)과 현재상태(x-rate-limit-ip-state)를
-    // 그대로 믿고, 다음 요청을 언제 보내야 안전한지 계산한다.
-    // 헤더 형식: "최대요청:기간초:차단초" (규칙), "현재요청:기간초:차단남은초" (상태)
+    // 거래소 요청 간격 조절. 계산은 Core/RateLimiter가 하고, 여기서는 현재 시각과 저장만 맡는다.
     internal static class RateLimit
     {
-        // 한도의 몇 %까지 채우면 미리 한 박자 쉬는지 (강제 여유).
-        private const double SafetyRatio = 0.8;
-        // 차단당하지 않으려 추가로 더 기다리는 여유초.
-        private const double SafetyPadSeconds = 0.5;
+        private static readonly string sPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Poe2TradeSearch", "RateLimit.txt");
+        private static readonly object sSaveLock = new object();
+        private static readonly RateLimiter sLimiter = Load();
 
-        private class Policy
+        private static RateLimiter Load()
         {
-            public DateTime BlockedUntil = DateTime.MinValue; // 거래소가 차단한 해제 시각
-            public DateTime NextSafe = DateTime.MinValue;     // 자체 throttle: 이 시각 후에 보내야 안전
-            public string LastRule = "";                      // 디버그/표시용 원본 규칙 문자열
+            RateLimiter limiter = new RateLimiter();
+            try { if (File.Exists(sPath)) limiter.Load(File.ReadAllText(sPath), DateTime.UtcNow); }
+            catch (Exception ex) { AppLog.Write("[RATELIMIT] 읽기 실패: " + ex.Message + "\r\n"); }
+            return limiter;
         }
 
-        private static readonly object mLock = new object();
-        private static readonly Dictionary<string, Policy> mPolicies = new Dictionary<string, Policy>();
-        public static DateTime GlobalBlockedUntil = DateTime.MinValue; // 429 등으로 인한 전역 차단 시각
+        /// <summary>지금 보내도 되면 보낸 것으로 기록하고 0을, 아니면 기다릴 초를 돌려준다.</summary>
+        internal static double TryAcquire(string policy) { return sLimiter.TryAcquire(policy, DateTime.UtcNow); }
 
-        private static Policy Get(string policyName)
+        internal static bool IsBlocked(out double remainSeconds)
         {
-            if (string.IsNullOrEmpty(policyName)) policyName = "default";
-            Policy p;
-            if (!mPolicies.TryGetValue(policyName, out p))
-            {
-                p = new Policy();
-                mPolicies[policyName] = p;
-            }
-            return p;
+            remainSeconds = sLimiter.BlockedSeconds(DateTime.UtcNow);
+            return remainSeconds > 0;
         }
 
-        // 요청 보내기 전 호출. 안전해질 때까지 필요한 대기초를 반환(0이면 바로 가능).
-        // 이 메서드 자체는 대기하지 않는다 — 호출측이 대기/표시 방식을 정한다.
-        public static double SecondsToWait(string policyName)
+        internal static void Update(string policy, string rules, string states, string retryAfter, bool is429)
         {
-            lock (mLock)
+            sLimiter.Update(policy, rules, states, retryAfter, is429, DateTime.UtcNow);
+            try
             {
-                Policy p = Get(policyName);
-                DateTime now = DateTime.UtcNow;
-                DateTime until = p.BlockedUntil > p.NextSafe ? p.BlockedUntil : p.NextSafe;
-                if (GlobalBlockedUntil > until) until = GlobalBlockedUntil;
-                double wait = (until - now).TotalSeconds;
-                return wait > 0 ? wait : 0;
-            }
-        }
-
-        // 특정 정책 또는 전역 차단의 남은 초.
-        public static double BlockedSeconds(string policyName)
-        {
-            lock (mLock)
-            {
-                DateTime now = DateTime.UtcNow;
-                Policy p = Get(policyName);
-                DateTime until = p.BlockedUntil > GlobalBlockedUntil ? p.BlockedUntil : GlobalBlockedUntil;
-                double wait = (until - now).TotalSeconds;
-                return wait > 0 ? wait : 0;
-            }
-        }
-
-        // 현재 어떤 정책이든(또는 전역) 차단 중인지 확인하고 최대 남은 초 반환
-        public static bool IsBlocked(out double remainSeconds)
-        {
-            lock (mLock)
-            {
-                DateTime now = DateTime.UtcNow;
-                double maxWait = 0;
-                if (GlobalBlockedUntil > now)
-                    maxWait = (GlobalBlockedUntil - now).TotalSeconds;
-
-                foreach (var kvp in mPolicies)
+                lock (sSaveLock)
                 {
-                    double wait = (kvp.Value.BlockedUntil - now).TotalSeconds;
-                    if (wait > maxWait) maxWait = wait;
-                }
-
-                remainSeconds = maxWait > 0 ? maxWait : 0;
-                return remainSeconds > 0;
-            }
-        }
-
-        // 응답 헤더를 먹여 상태 갱신. SendHTTP / fetch 응답 직후 호출.
-        // ruleHeader  = x-rate-limit-ip      (예: "5:10:60,15:60:300,30:300:1800")
-        // stateHeader = x-rate-limit-ip-state(예: "4:10:0,1:60:0,1:300:0")
-        // retryAfter  = 429 응답의 Retry-After 초 (없으면 null)
-        // is429       = 429 Too Many Requests 응답 여부
-        public static void Update(string policyName, string ruleHeader, string stateHeader, string retryAfter, bool is429 = false)
-        {
-            lock (mLock)
-            {
-                Policy p = Get(policyName);
-                DateTime now = DateTime.UtcNow;
-                double blockDuration = 0;
-
-                // 429: 거래소가 명시한 Retry-After를 우선 사용.
-                if (!string.IsNullOrEmpty(retryAfter))
-                {
-                    double ra;
-                    if (double.TryParse(retryAfter.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out ra) && ra > 0)
-                    {
-                        blockDuration = ra;
-                    }
-                }
-
-                if (!string.IsNullOrEmpty(ruleHeader) && !string.IsNullOrEmpty(stateHeader))
-                {
-                    p.LastRule = ruleHeader;
-                    string[] rules = ruleHeader.Split(',');
-                    string[] states = stateHeader.Split(',');
-                    int n = Math.Min(rules.Length, states.Length);
-
-                    for (int i = 0; i < n; i++)
-                    {
-                        int rMax, rPeriod, rBlock;
-                        int sCur, sPeriod, sBlocked;
-                        if (!ParseTriple(rules[i], out rMax, out rPeriod, out rBlock)) continue;
-                        if (!ParseTriple(states[i], out sCur, out sPeriod, out sBlocked)) continue;
-                        if (rMax <= 0 || rPeriod <= 0) continue;
-
-                        // 이미 차단당한 규칙: 차단남은초 만큼 대기.
-                        if (sBlocked > 0 && sBlocked > blockDuration)
-                        {
-                            blockDuration = sBlocked;
-                        }
-
-                        // 한도 근접: 이번 창에서 안전선(80%) 넘었으면 창이 끝날 때까지 한 박자 쉰다.
-                        // 창이 풀리는 시점을 정확히 알 수 없으므로 기간만큼 보수적으로 미룬다.
-                        if (sCur >= Math.Max(1, (int)Math.Floor(rMax * SafetyRatio)))
-                        {
-                            DateTime safeAt = now.AddSeconds((double)rPeriod / rMax + SafetyPadSeconds);
-                            if (safeAt > p.NextSafe) p.NextSafe = safeAt;
-                        }
-                    }
-                }
-
-                // 429 응답인데도 헤더에서 차단 시간을 얻지 못한 경우 기본 60초 설정
-                if (is429 && blockDuration <= 0)
-                {
-                    blockDuration = 60;
-                }
-
-                if (blockDuration > 0)
-                {
-                    DateTime blockEnd = now.AddSeconds(blockDuration + SafetyPadSeconds);
-                    if (blockEnd > p.BlockedUntil) p.BlockedUntil = blockEnd;
-                    if (blockEnd > GlobalBlockedUntil) GlobalBlockedUntil = blockEnd;
-                }
-                else if (!is429)
-                {
-                    if (now >= p.BlockedUntil) p.BlockedUntil = DateTime.MinValue;
-                    if (now >= GlobalBlockedUntil) GlobalBlockedUntil = DateTime.MinValue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(sPath));
+                    SafeFile.WriteAllText(sPath, sLimiter.Save());
                 }
             }
-        }
-
-        private static bool ParseTriple(string s, out int a, out int b, out int c)
-        {
-            a = b = c = 0;
-            if (string.IsNullOrEmpty(s)) return false;
-            string[] parts = s.Trim().Split(':');
-            if (parts.Length < 3) return false;
-            return int.TryParse(parts[0], out a)
-                && int.TryParse(parts[1], out b)
-                && int.TryParse(parts[2], out c);
+            catch (Exception ex) { AppLog.Write("[RATELIMIT] 저장 실패: " + ex.Message + "\r\n"); }
         }
     }
 
@@ -748,7 +619,7 @@ namespace Poe2TradeSearch
                     state = response.Headers["x-rate-limit-account-state"] ?? response.Headers["x-rate-limit-client-state"];
                 }
                 string retry = response.Headers["Retry-After"];
-                if (string.IsNullOrEmpty(policy)) policy = "default";
+                if (string.IsNullOrEmpty(rule) && !is429 && string.IsNullOrEmpty(retry)) return; // 제한이 없는 주소
                 RateLimit.Update(policy, rule, state, retry, is429);
             }
             catch { /* 헤더 파싱 실패는 무시 — limit 보호만 약해질 뿐 */ }

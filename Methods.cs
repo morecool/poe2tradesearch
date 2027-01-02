@@ -1881,7 +1881,7 @@ namespace Poe2TradeSearch
             }
 
             // search 보내기 전 강제 throttle: 한도 근접/차단이면 안전해질 때까지 대기.
-            WaitForRateLimit("trade-search-request-limit", ct, SetPriceStatus);
+            WaitForRateLimit(RateLimiter.Search, ct, SetPriceStatus);
 
             string error;
             string response = SendHTTP(query, url, mConfigData.Options.ServerTimeout, out error);
@@ -1926,7 +1926,7 @@ namespace Poe2TradeSearch
 
                 // fetch 보내기 전 강제 throttle. 이미 보여 준 가격은 지우지 않는다.
                 bool hasPrice = search.Listings.Count > 0;
-                WaitForRateLimit("trade-fetch-request-limit", ct, hasPrice ? (Action<string>)(text => tkPriceCount.Text = text) : SetPriceStatus);
+                WaitForRateLimit(RateLimiter.Fetch, ct, hasPrice ? (Action<string>)(text => tkPriceCount.Text = text) : SetPriceStatus);
 
                 List<PriceListing> listings = FetchListings(RS.FetchApi[RS.ServerLang] + string.Join(",", pageIds)
                     + (search.Id != "" ? "?query=" + Uri.EscapeDataString(search.Id) : ""));
@@ -1953,7 +1953,7 @@ namespace Poe2TradeSearch
 
         private static string BlockedMessage(double remain)
         {
-            return string.Format("너무 잦은 검색으로 일시 제한 — {0}초 후 가능", (int)Math.Ceiling(remain));
+            return "너무 잦은 검색으로 일시 제한 — " + RateLimiter.Describe(remain) + " 후 가능";
         }
 
         /// <summary>매물 한 묶음. 받지 못하면 null.</summary>
@@ -2099,15 +2099,15 @@ namespace Poe2TradeSearch
             while (true)
             {
                 ct.ThrowIfCancellationRequested();
-                double wait = RateLimit.SecondsToWait(policy);
+                double wait = RateLimit.TryAcquire(policy); // 0이면 보낸 것으로 기록된다
                 if (wait <= 0) break;
 
                 waited = true;
                 // 너무 긴 대기는 1초 단위로 쪼개 카운트다운 표시 + 취소 반응.
-                int shown = (int)Math.Ceiling(wait);
-                string label = RateLimit.BlockedSeconds(policy) > 0
-                    ? "너무 잦은 검색으로 일시 제한 — " + shown + "초 후 재개"
-                    : "요청 속도 조절 중 — " + shown + "초 대기";
+                string shown = RateLimiter.Describe(wait);
+                string label = RateLimit.IsBlocked(out _)
+                    ? "너무 잦은 검색으로 일시 제한 — " + shown + " 후 재개"
+                    : "요청 속도 조절 중 — " + shown + " 대기";
                 UpdatePriceUi(ct, delegate ()
                 {
                     show(label);

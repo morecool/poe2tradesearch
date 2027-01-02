@@ -302,9 +302,8 @@ namespace Poe2TradeSearch
                     double blockedSec;
                     if (RateLimit.IsBlocked(out blockedSec))
                     {
-                        int sec = (int)Math.Ceiling(blockedSec);
                         ForegroundMessage(
-                            string.Format("너무 잦은 검색으로 인해 거래소 요청이 일시 제한되었습니다.\n{0}초 후에 다시 시도해주세요. (Rate Limit)", sec),
+                            "너무 잦은 검색으로 인해 거래소 요청이 일시 제한되었습니다.\n" + RateLimiter.Describe(blockedSec) + " 후에 다시 시도해주세요. (Rate Limit)",
                             "거래소 요청 제한",
                             MessageBoxButton.OK, MessageBoxImage.Warning
                         );
@@ -319,6 +318,28 @@ namespace Poe2TradeSearch
                     btnSearch.IsEnabled = false;
                     try
                     {
+                        double wait;
+                        while ((wait = RateLimit.TryAcquire(RateLimiter.Search)) > 0)
+                        {
+                            if (wait > 30)
+                            {
+                                ForegroundMessage("거래소 요청 제한에 걸리지 않도록 잠시 쉬고 있습니다.\n" + RateLimiter.Describe(wait) + " 후에 다시 시도해주세요.",
+                                    "요청 속도 조절", MessageBoxButton.OK, MessageBoxImage.Information);
+                                return;
+                            }
+                            btnSearch.Content = RateLimiter.Describe(wait) + " 뒤에 엽니다";
+                            await System.Threading.Tasks.Task.Delay(wait > 1 ? 1000 : (int)(wait * 1000) + 50);
+                            if (!ReferenceEquals(searchedItem, mItemBaseName)) return; // 다른 아이템을 복사했으면 그만둔다
+
+                            // 기다리는 사이 시세 창이 같은 조건을 찾았으면 그 결과를 연다.
+                            pageId = mPriceCache.FindPageId(apiUrl, sEntity, DateTime.UtcNow);
+                            if (pageId != null)
+                            {
+                                if (OpenBrowser(tradeUrl + "/" + pageId)) Hide();
+                                return;
+                            }
+                        }
+
                         request_result = await System.Threading.Tasks.Task.Run(() =>
                         {
                             string response = SendHTTP(sEntity, apiUrl, mConfigData.Options.ServerTimeout, out error);
@@ -335,15 +356,18 @@ namespace Poe2TradeSearch
                             return response;
                         });
                     }
-                    finally { btnSearch.IsEnabled = true; }
+                    finally
+                    {
+                        btnSearch.IsEnabled = true;
+                        SetSearchButtonText(RS.ServerLang == 0);
+                    }
 
                     if ((request_result ?? "") == "")
                     {
                         if (RateLimit.IsBlocked(out blockedSec))
                         {
-                            int sec = (int)Math.Ceiling(blockedSec);
                             ForegroundMessage(
-                                string.Format("너무 잦은 검색으로 인해 거래소 요청이 일시 제한되었습니다.\n{0}초 후에 다시 시도해주세요. (Rate Limit)", sec),
+                                "너무 잦은 검색으로 인해 거래소 요청이 일시 제한되었습니다.\n" + RateLimiter.Describe(blockedSec) + " 후에 다시 시도해주세요. (Rate Limit)",
                                 "거래소 요청 제한",
                                 MessageBoxButton.OK, MessageBoxImage.Warning
                             );

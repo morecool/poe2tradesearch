@@ -108,6 +108,7 @@
     <Compile Include="Core\LapsedTime.cs" />
     <Compile Include="Core\LeagueName.cs" />
     <Compile Include="Core\PriceSearch.cs" />
+    <Compile Include="Core\RateLimiter.cs" />
     <Compile Include="Core\StatData.cs" />
     <Compile Include="Core\StatMatcher.cs" />
     <Compile Include="Core\StatTables.cs" />
