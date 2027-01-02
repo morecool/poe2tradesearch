@@ -92,6 +92,9 @@ namespace Poe2TradeSearch
                 return;
             }
 
+            // 게임이 그래픽카드를 쓰는 동안 창의 첫 화면이 빠지는 일을 피한다. 작은 창이라 CPU로 그려도 부담이 적다.
+            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+
             AppLog.RotateOnStartup();
             CleanUpUpdate();
 

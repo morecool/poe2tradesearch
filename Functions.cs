@@ -92,6 +92,37 @@ namespace Poe2TradeSearch
         }
         [DllImport("user32.dll")] internal static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
+        [DllImport("user32.dll")] internal static extern bool IsIconic(IntPtr hWnd);
+
+        [DllImport("user32.dll")] internal static extern bool InvalidateRect(IntPtr hWnd, IntPtr lpRect, bool bErase);
+
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct MONITORINFO
+        {
+            internal int Size;
+            internal RECT Monitor;
+            internal RECT Work;         // 작업 표시줄을 뺀 영역
+            internal uint Flags;
+        }
+        [DllImport("user32.dll")] private static extern IntPtr MonitorFromRect(ref RECT lprc, uint dwFlags);
+        [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+        /// <summary>영역과 가장 많이 겹치는(없으면 가장 가까운) 모니터의 작업 영역</summary>
+        internal static bool TryGetWorkArea(RECT rect, out RECT work)
+        {
+            MONITORINFO info = new MONITORINFO { Size = Marshal.SizeOf(typeof(MONITORINFO)) };
+            bool found = GetMonitorInfo(MonitorFromRect(ref rect, 2), ref info); // MONITOR_DEFAULTTONEAREST
+            work = info.Work;
+            return found;
+        }
+
+        /// <summary>크기·순서·포커스는 그대로 두고 화면 픽셀 위치로 옮긴다.</summary>
+        internal static void MoveWindowTo(IntPtr hWnd, int left, int top)
+        {
+            SetWindowPos(hWnd, IntPtr.Zero, left, top, 0, 0, 0x0001 | 0x0004 | 0x0010); // NOSIZE | NOZORDER | NOACTIVATE
+        }
+
         internal const int GWL_EXSTYLE = -20;
         internal const int WS_EX_NOACTIVATE = 0x08000000;
 

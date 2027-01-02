@@ -73,8 +73,30 @@ namespace Poe2TradeSearch
             return result;
         }
 
+        // 모니터마다 배율이 다르면 WPF가 정한 가운데가 어긋나므로 화면 픽셀로 다시 맞춘다.
+        private void CenterOnOwner()
+        {
+            if (Owner == null) return;
+            IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            IntPtr owner = new System.Windows.Interop.WindowInteropHelper(Owner).Handle;
+            if (!Native.GetWindowRect(owner, out Native.RECT o) || !Native.TryGetWorkArea(o, out Native.RECT work)) return;
+
+            // 다른 모니터로 옮기면 그 배율에 맞춰 크기가 바뀌므로 한 번 더 맞춘다
+            for (int i = 0; i < 2; i++)
+            {
+                if (!Native.GetWindowRect(hwnd, out Native.RECT r)) return;
+                Native.MoveWindowTo(hwnd,
+                    WindowPlace.Center(o.Left, o.Right, r.Right - r.Left, work.Left, work.Right),
+                    WindowPlace.Center(o.Top, o.Bottom, r.Bottom - r.Top, work.Top, work.Bottom));
+                UpdateLayout();
+            }
+        }
+
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            // 목록을 채운 뒤의 크기로 맞춘다
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(CenterOnOwner));
+
             if (UseAutoClip)
             {
                 rbAuto.IsChecked = true;

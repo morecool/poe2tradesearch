@@ -169,6 +169,7 @@ namespace Poe2TradeSearch
             tkPriceInfo.FontSize = 15;
             tkPriceNext.Text = "";
             tkPriceSummary.Text = "";
+            RepaintSoon();
         }
 
         /// <summary>최저가를 크게, 다음으로 싼 매물 4개를 한 줄로 보여 준다.</summary>
@@ -181,6 +182,7 @@ namespace Poe2TradeSearch
             tkPriceNext.Text = string.Join("    ", prices.Skip(1).Take(4).Select(x => x.Amount + " " + ShortenCurrencyName(x.Currency)));
             tkPriceCount.Text = "매물 " + total.ToString("N0") + (total >= 100000 ? "개 이상" : "개");
             tkPriceSummary.Text = summary;
+            RepaintSoon();
         }
 
         // 조건을 바꾼 뒤에는 떠 있는 시세가 이전 조건의 것이므로 흐리게 한다.

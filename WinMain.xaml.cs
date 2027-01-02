@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Poe2TradeSearch
@@ -35,6 +36,8 @@ namespace Poe2TradeSearch
         private HwndSource mHwndSource = null;
 
         DispatcherTimer mAutoSearchTimer;
+        private readonly DispatcherTimer mRepaintTimer = new DispatcherTimer();
+        private bool mRepaintPending = false;
 
         public WinMain()
         {
@@ -51,13 +54,38 @@ namespace Poe2TradeSearch
             tkPriceInfo.Tag = tkPriceInfo.Text = "다시 검색을 누르면 시세를 찾습니다";
             AttachExactRowHandlers();
 
+            mRepaintTimer.Interval = TimeSpan.FromMilliseconds(300);
+            mRepaintTimer.Tick += (s, ev) => { mRepaintTimer.Stop(); Repaint(); };
+            this.DpiChanged += (s, ev) => RepaintSoon();
+
             // 트레이에서 다시 열 때도 숨길 시간을 처음부터 잰다
             this.IsVisibleChanged += (s, ev) =>
             {
                 if (!this.IsVisible) return;
+                RepaintSoon();
+                mRepaintTimer.Stop();
+                mRepaintTimer.Start(); // 늦게 빠지는 경우를 위해 잠시 뒤 한 번 더
                 RestartHideTimer();
                 mAutoHide.NoteGame(IsGameInFront() ?? true);
             };
+        }
+
+        // 창을 띄울 때 첫 화면이 모니터에 나오지 않으면, WPF는 그 뒤로 바뀐 부분만 그려서 창의 일부만 보인다.
+        // 내용이 바뀌지 않았어도 창 전체를 다시 그리게 한다. 여러 번 불러도 화면 갱신이 끝난 뒤 한 번만 한다.
+        private void RepaintSoon()
+        {
+            if (mRepaintPending) return;
+            mRepaintPending = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+            {
+                mRepaintPending = false;
+                Repaint();
+            }));
+        }
+
+        private void Repaint()
+        {
+            if (this.IsVisible) Native.InvalidateRect(new WindowInteropHelper(this).Handle, IntPtr.Zero, false);
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -432,48 +460,34 @@ namespace Poe2TradeSearch
             else CheckUpdate(true);
         }
 
-        // 현재 창 위치를 Config(Position="Left,Top")에 저장.
+        // 현재 창 위치를 Config에 화면 픽셀로 저장.
         private void SaveWindowPosition()
         {
             try
             {
                 if (mConfigData?.Options == null) return;
-                // 정상 좌표일 때만 저장 (최소화/숨김 상태의 NaN·음수 비정상값 무시)
-                if (double.IsNaN(this.Left) || double.IsNaN(this.Top)) return;
-                mConfigData.Options.Position =
-                    ((int)this.Left).ToString() + "," + ((int)this.Top).ToString();
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd == IntPtr.Zero || Native.IsIconic(hwnd) || !Native.GetWindowRect(hwnd, out Native.RECT rect)) return;
+                mConfigData.Options.Position = WindowPlace.Format(rect.Left, rect.Top);
                 SaveConfig();
             }
             catch { /* 위치 저장 실패는 무시 (UX 비핵심) */ }
         }
 
-        // 저장된 Position을 창 위치로 복원. 화면 밖이면 보정.
+        // 저장된 Position을 창 위치로 복원. 모니터를 분리했거나 해상도가 바뀌었으면 가까운 모니터 안으로 옮긴다.
         private void RestoreWindowPosition()
         {
             try
             {
-                string pos = mConfigData?.Options?.Position;
-                if (string.IsNullOrWhiteSpace(pos)) return;
+                double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+                if (!WindowPlace.TryParse(mConfigData?.Options?.Position, scale, out int left, out int top)) return;
 
-                string[] parts = pos.Split(',');
-                if (parts.Length != 2) return;
-                if (!int.TryParse(parts[0].Trim(), out int left)) return;
-                if (!int.TryParse(parts[1].Trim(), out int top)) return;
-
-                // 가상 화면 경계 안으로 클램프 (모니터 분리/해상도 변경 대비)
-                double vLeft = SystemParameters.VirtualScreenLeft;
-                double vTop = SystemParameters.VirtualScreenTop;
-                double vRight = vLeft + SystemParameters.VirtualScreenWidth;
-                double vBottom = vTop + SystemParameters.VirtualScreenHeight;
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                Native.RECT target = new Native.RECT { Left = left, Top = top, Right = left + 100, Bottom = top + 100 };
+                if (!Native.TryGetWorkArea(target, out Native.RECT work)) return;
 
                 // 최소 100px는 화면 안에 보이도록 (완전 화면 밖 방지)
-                if (left < vLeft) left = (int)vLeft;
-                if (top < vTop) top = (int)vTop;
-                if (left > vRight - 100) left = (int)(vRight - 100);
-                if (top > vBottom - 100) top = (int)(vBottom - 100);
-
-                this.Left = left;
-                this.Top = top;
+                Native.MoveWindowTo(hwnd, WindowPlace.Clamp(left, work.Left, work.Right, 100), WindowPlace.Clamp(top, work.Top, work.Bottom, 100));
             }
             catch { /* 복원 실패 시 XAML 기본 위치 사용 */ }
         }

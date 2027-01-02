@@ -55,6 +55,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <ApplicationIcon>Icon1.ico</ApplicationIcon>
+    <ApplicationManifest>Properties\app.manifest</ApplicationManifest>
   </PropertyGroup>
   <PropertyGroup>
     <SignManifests>false</SignManifests>
@@ -119,6 +120,7 @@
     <Compile Include="Core\TradeQuery.cs" />
     <Compile Include="Core\UpdatePackage.cs" />
     <Compile Include="Core\WeaponDps.cs" />
+    <Compile Include="Core\WindowPlace.cs" />
     <Compile Include="Methods.cs" />
     <Compile Include="Configure.cs" />
     <Compile Include="Updates.cs" />
