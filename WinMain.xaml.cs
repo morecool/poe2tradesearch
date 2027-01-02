@@ -123,8 +123,8 @@ namespace Poe2TradeSearch
             // 거래소 데이터가 24시간 지났으면 백그라운드 갱신
             RefreshDataIfStale();
 
-            // 새 버전 확인 (백그라운드, 실패는 조용히 무시)
-            CheckUpdate(false);
+            // 새 버전 확인 (백그라운드, 실패는 조용히 무시). 게임 중에 꺼지지 않도록 자동 설치는 시작할 때만 한다.
+            CheckUpdate(false, mConfigData.Options.AutoUpdate);
 
             // 1시간마다 새 버전과 오래된 거래소 데이터를 확인
             DispatcherTimer updateCheckTimer = new DispatcherTimer();
@@ -428,21 +428,8 @@ namespace Poe2TradeSearch
 
         private void tbVersion_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            if (!string.IsNullOrEmpty(mLatestUpdateUrl))
-            {
-                MessageBoxResult r = MessageBox.Show(
-                    this,
-                    "새로운 최신 버전이 있습니다!\n\n최신 리그 데이터 및 버그 수정을 위해 업데이트를 권장합니다.\n지금 다운로드 페이지(GitHub)를 여시겠습니까?",
-                    "업데이트 다운로드",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Information);
-
-                if (r == MessageBoxResult.Yes) OpenBrowser(mLatestUpdateUrl);
-            }
-            else
-            {
-                CheckUpdate(true);
-            }
+            if (mLatestRelease != null) AskUpdate();
+            else CheckUpdate(true);
         }
 
         // 현재 창 위치를 Config(Position="Left,Top")에 저장.
@@ -711,7 +698,7 @@ namespace Poe2TradeSearch
                 remainingKeycode = remainingShortcut?.Keycode ?? 0;
             }
 
-            WinSetting dlg = new WinSetting(useAutoClip, currentKeycode, currentCtrl, currentHideDelay, mConfigData.Options.League, mConfigData.Options.TradeServer, mConfigData.Options.UseCtrlWheel, mConfigData.Options.UiScale, mConfigData.Options.GamePadEnabled, mConfigData.Options.GamePadButton, hideoutKeycode, remainingKeycode, mConfigData.Options.BackgroundColor, mConfigData.Options.TextColor, mConfigData.Options.CustomCommands, mConfigData.Options.Browser, mConfigData.Options.AutoCheckMode);
+            WinSetting dlg = new WinSetting(useAutoClip, currentKeycode, currentCtrl, currentHideDelay, mConfigData.Options.League, mConfigData.Options.TradeServer, mConfigData.Options.UseCtrlWheel, mConfigData.Options.UiScale, mConfigData.Options.GamePadEnabled, mConfigData.Options.GamePadButton, hideoutKeycode, remainingKeycode, mConfigData.Options.BackgroundColor, mConfigData.Options.TextColor, mConfigData.Options.CustomCommands, mConfigData.Options.Browser, mConfigData.Options.AutoCheckMode) { AutoUpdate = mConfigData.Options.AutoUpdate };
             dlg.Owner = this;
 
             if (dlg.ShowDialog() == true)
@@ -740,6 +727,7 @@ namespace Poe2TradeSearch
 
                 // 훅 자체는 클릭 감지용으로 상시 유지 — 휠 처리만 플래그로 on/off
                 mConfigData.Options.UseCtrlWheel = dlg.UseCtrlWheel;
+                mConfigData.Options.AutoUpdate = dlg.AutoUpdate;
                 MouseHook.CtrlWheelEnabled = mAdministrator && dlg.UseCtrlWheel;
 
                 mConfigData.Options.Browser = Browser.SelectedId = dlg.BrowserId;
@@ -866,6 +854,12 @@ namespace Poe2TradeSearch
                 // 자동 시세 검색으로 바뀐 텍스트 닫을때 초기화
                 tkPriceCount.Text = "";
                 SetPriceStatus((string)tkPriceInfo.Tag);
+                return;
+            }
+
+            if (mIsRestarting)
+            {
+                SaveWindowPosition();
                 return;
             }
 

@@ -48,6 +48,9 @@ namespace Poe2TradeSearch
 
         private Mutex m_Mutex = null;
 
+        /// <summary>업데이트한 뒤 다시 시작할 때 붙인다. 이전 프로그램이 끝나기를 기다린다.</summary>
+        internal const string UpdatedArgument = "--updated";
+
         protected virtual void Dispose(bool disposing)
         {
             if (disposing && (m_Mutex != null))
@@ -75,6 +78,13 @@ namespace Poe2TradeSearch
             String MutexName = String.Format(CultureInfo.InvariantCulture, "Local\\{{{0}}}{{{1}}}", assembly.GetType().GUID, assembly.GetName().Name);
             m_Mutex = new Mutex(true, MutexName, out createdNew);
 
+            bool isUpdated = Array.IndexOf(e.Args, UpdatedArgument) >= 0;
+            if (!createdNew && isUpdated)
+            {
+                try { createdNew = m_Mutex.WaitOne(30000); }
+                catch (AbandonedMutexException) { createdNew = true; } // 이전 프로그램이 정리하지 않고 끝났다
+            }
+
             if (!createdNew)
             {
                 MessageBox.Show("애플리케이션이 이미 시작되었습니다.", "중복 실행", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -83,6 +93,7 @@ namespace Poe2TradeSearch
             }
 
             AppLog.RotateOnStartup();
+            CleanUpUpdate();
 
             Application.Current.DispatcherUnhandledException += AppDispatcherUnhandledException;
             // 작업 스레드 오류는 종료를 막을 수 없으므로 원인만 남긴다.
@@ -140,10 +151,24 @@ namespace Poe2TradeSearch
                 };
             }
 
+            if (isUpdated)
+                TrayIcon.ShowBalloonTip(5000, "Poe2TradeSearch", "v" + AppVersion.Display(assembly.GetName().Version) + "로 업데이트했습니다", System.Windows.Forms.ToolTipIcon.Info);
+
             base.OnStartup(e);
 
             // 창 Loaded 처리(우선순위가 더 높음)가 끝난 뒤에 실행된다.
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => mStartupCompleted = true));
+        }
+
+        // 이전 프로그램이 완전히 끝나기 전에는 그 파일을 지울 수 없어 몇 번 더 해 본다.
+        private static void CleanUpUpdate()
+        {
+            string folder = AppDomain.CurrentDomain.BaseDirectory;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try { for (int i = 0; i < 10 && !UpdatePackage.CleanUp(folder); i++) Thread.Sleep(1000); }
+                catch (Exception ex) { AppLog.Write("[UPDATE] 정리 실패: " + ex.Message + "\r\n"); }
+            });
         }
 
         protected override void OnExit(ExitEventArgs e)

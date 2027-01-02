@@ -88,6 +88,22 @@ namespace Poe2TradeSearch
 
             [DataMember(Name = "prerelease")]
             internal bool Prerelease = false;
+
+            [DataMember(Name = "assets")]
+            internal GithubAsset[] Assets = null;
+        }
+
+        [DataContract()]
+        internal class GithubAsset
+        {
+            [DataMember(Name = "name")]
+            internal string Name = null;
+
+            [DataMember(Name = "browser_download_url")]
+            internal string Url = null;
+
+            [DataMember(Name = "digest")]
+            internal string Digest = null; // "sha256:…"
         }
 
         [DataContract()]
@@ -141,7 +157,7 @@ namespace Poe2TradeSearch
                         new ConfigShortcut { Keycode = 113, Ctrl = false, Value = "{ENTER}/hideout{ENTER}" },
                         new ConfigShortcut { Keycode = 116, Ctrl = false, Value = "{ENTER}/remaining{ENTER}" }
                     },
-                    Version = new string[] { "0.5.23.10", "0.5.23.10" }
+                    Version = new string[] { "0.5.23.11", "0.5.23.11" }
                 };
             }
         }
@@ -260,6 +276,10 @@ namespace Poe2TradeSearch
             // 웹 페이지를 열 브라우저 (Browser.Installed.Id). 비어 있으면 Windows 기본 브라우저.
             [DataMember(Name = "browser")]
             internal string Browser = "";
+
+            // 새 버전이 있으면 프로그램을 시작할 때 묻지 않고 설치한다.
+            [DataMember(Name = "auto_update")]
+            internal bool AutoUpdate = false;
         }
 
         [DataContract(Name = "shortcuts")]

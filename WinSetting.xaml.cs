@@ -14,6 +14,7 @@ namespace Poe2TradeSearch
         public string League { get; private set; }
         public int TradeServer { get; private set; }
         public bool UseCtrlWheel { get; private set; }
+        public bool AutoUpdate { get; set; }
         public double UiScale { get; private set; }
         public bool GamePadEnabled { get; private set; }
         public string GamePadButton { get; private set; }
@@ -89,6 +90,7 @@ namespace Poe2TradeSearch
             ckAutoHide.IsChecked = HideDelay > 0;
             tbHideDelay.Text = (HideDelay > 0 ? HideDelay : 5).ToString();
             ckUseCtrlWheel.IsChecked = UseCtrlWheel;
+            ckAutoUpdate.IsChecked = AutoUpdate;
             cbAutoCheckMode.SelectedIndex = AutoCheckMode >= 0 && AutoCheckMode < cbAutoCheckMode.Items.Count ? AutoCheckMode : 0;
 
             cbTradeServer.SelectedIndex = TradeServer;
@@ -381,6 +383,7 @@ namespace Poe2TradeSearch
             League = (leagueItem?.Tag?.ToString()) ?? (leagueItem?.Content?.ToString()) ?? RS.DefaultLeague;
             TradeServer = cbTradeServer.SelectedIndex == 1 ? 1 : 0;
             UseCtrlWheel = ckUseCtrlWheel.IsChecked == true;
+            AutoUpdate = ckAutoUpdate.IsChecked == true;
             AutoCheckMode = cbAutoCheckMode.SelectedIndex;
 
             // 글자 크기(UI 배율): 선택 항목 Tag 파싱(실패 시 1.0)
